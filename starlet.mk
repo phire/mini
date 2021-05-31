@@ -5,7 +5,8 @@ endif
 PREFIX = $(WIIDEV)/bin/armeb-eabi-
 
 CFLAGS = -mbig-endian -mcpu=arm926ej-s
-CFLAGS += -fomit-frame-pointer -ffunction-sections
+CFLAGS += -ffreestanding -fomit-frame-pointer -ffunction-sections
+CFLAGS += -nostdinc -isystem $(shell $(CC) -print-file-name=include) -isystem sysinc
 CFLAGS += -Wall -Wextra -Os -pipe
 ASFLAGS =
 LDFLAGS = -mbig-endian -n -nostartfiles -nodefaultlibs -Wl,-gc-sections

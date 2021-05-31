@@ -109,7 +109,7 @@ void nand_irq(void)
 	irq_flag = 1;
 }
 
-inline void __nand_wait(void) {
+static void __nand_wait(void) {
 	while(read32(NAND_CMD) & NAND_BUSY_MASK);
 	if(read32(NAND_CMD) & NAND_ERROR)
 		gecko_printf("NAND: Error on wait\n");
@@ -257,7 +257,7 @@ int nand_correct(u32 pageno, void *data, void *ecc)
 	int i;
 	int uncorrectable = 0;
 	int corrected = 0;
-	
+
 	for(i=0;i<4;i++) {
 		u32 syndrome = *ecc_read ^ *ecc_calc; //calculate ECC syncrome
 		// don't try to correct unformatted pages (all FF)
