@@ -42,10 +42,33 @@ void powerpc_upload_stub(u32 entry)
 	for (i = 6; i < 0x10; ++i)
 		write32(EXI_BOOT_BASE + 4 * i, 0);
 
+	// Enable PowerPC access to the boot stub ram
 	set32(HW_DIFLAGS, DIFLAGS_BOOT_CODE);
-	set32(HW_AHBPROT, 0xFFFFFFFF);
+
+	// Sandboxing:
+
+	// Disable PowerPC access to everything on AHB
+	clear32(HW_AHBPROT, 0x8000ffff);
+
+	// Except for whatever bit 0 is, which seems to disable access from PowerPC to both AHB and APB
+	set32(HW_AHBPROT, 0x00000001);
+
+	// Disable access from PowerPC to USBGecko
+	// TODO: Find excatly how big this disable is, all of exi?
+	clear32(HW_EXICTRL, 0x00000004);
+
+	gecko_printf("HW_AHBPROT: %08x\n", read32(HW_AHBPROT));
+
+	gecko_printf("HW_DIFLAGS: %08x\n", read32(HW_DIFLAGS));
+	gecko_printf("HW_AIPPROT: %08x\n", read32(HW_EXICTRL));
+	gecko_printf("HW_AIPIOCTRL: %08x\n", read32(HW_AIPIOCTRL));
 
 	gecko_printf("disabling EXI now...\n");
+	// In order for PowerPC to boot, we need to disable this bit
+	// Which cuts of EXI to both Starlet and PowerPC
+
+	// I think it detaches exi and replaces it with the boot stub ram
+
 	clear32(HW_EXICTRL, EXICTRL_ENABLE_EXI);
 }
 
