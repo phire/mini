@@ -29,7 +29,7 @@ include common.mk
 
 all: $(TARGET_BIN)
 
-main.o: main.c git_version.h
+$(OBJDIR)/main.o: main.c git_version.h
 
 $(TARGET_STRIPPED): $(TARGET)
 	@echo  "STRIP	$@"

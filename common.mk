@@ -17,34 +17,38 @@ ifneq ($(LDSCRIPT),)
 LDFLAGS += -Wl,-T$(LDSCRIPT)
 endif
 
+OBJDIR = .objs
 DEPDIR = .deps
 
 all: $(TARGET)
 
-$(TARGET): $(OBJS)
+$(TARGET):  $(OBJS:%=$(OBJDIR)/%)
 	@echo "  LINK      $@"
-	@$(CC) $(LDFLAGS) $(OBJS) $(LIBS) -o $@
+	@$(CC) $(LDFLAGS)  $(OBJS:%=$(OBJDIR)/%) $(LIBS) -o $@
 
 ifneq ($(LDSCRIPT),)
 $(TARGET): $(LDSCRIPT)
 endif
 
-%.o: %.c
+$(OBJDIR)/%.o: %.c
 	@echo "  COMPILE   $<"
 	@mkdir -p $(DEPDIR)
+	@mkdir -p $(OBJDIR)
 	@$(CC) $(CFLAGS) $(DEFINES) -Wp,-MMD,$(DEPDIR)/$(*F).d,-MQ,"$@",-MP -c $< -o $@
 
-%.o: %.s
+$(OBJDIR)/%.o: %.s
 	@echo "  ASSEMBLE  $<"
+	@mkdir -p $(OBJDIR)
 	@$(CC) $(CFLAGS) $(DEFINES) $(ASFLAGS) -c $< -o $@
 
-%.o: %.S
+$(OBJDIR)/%.o: %.S
 	@echo "  ASSEMBLE  $<"
+	@mkdir -p $(OBJDIR)
 	@$(CC) $(CFLAGS) $(DEFINES) $(ASFLAGS) -c $< -o $@
 
 clean:
-	rm -rf $(DEPDIR)
-	rm -f $(TARGET) $(TARGET).map $(OBJS)
+	rm -rf $(DEPDIR) $(OBJDIR)
+	rm -f $(TARGET) $(TARGET).map
 
 define bin2o
 	@echo "  BIN2S     $(notdir $<)"
