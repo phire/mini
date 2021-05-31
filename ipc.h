@@ -65,6 +65,7 @@ Copyright (C) 2009		John Kelley <wiidev@kelley.ca>
 #define IPC_SYS_MASK32	0x010c
 #define IPC_SYS_MASK16	0x010d
 #define IPC_SYS_MASK8	0x010e
+#define IPC_SYS_SENDBUF 0x010f
 
 #define IPC_NAND_RESET	0x0000
 #define IPC_NAND_GETID	0x0001

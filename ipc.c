@@ -149,6 +149,17 @@ static u32 process_slow(volatile ipc_request *req)
 					dc_flushrange((void *)req->args[0], 32);
 					ipc_post(req->code, req->tag, 0);
 					break;
+				case IPC_SYS_SENDBUF: {
+					u32 address = req->args[0];
+					u32 size = req->args[1];
+					if (address < 0x017fffff && (address + size) < 0x017fffff) {
+						dc_invalidaterange((void *)req->args[0], size);
+						gecko_send((void *)req->args[0], req->args[1]);
+					} else {
+						gecko_printf("IPC: invalid SENDBUF %08x %08x\n", address, size);
+					}
+					break;
+				}
 				default:
 					gecko_printf("IPC: unknown SLOW SYS request %04x\n", req->req);
 			}

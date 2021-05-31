@@ -163,7 +163,7 @@ static int gecko_recvbuffer_safe(void *buffer, u32 size)
 {
 	u32 left = size;
 	char *ptr = (char*)buffer;
-	
+
 	while(left>0) {
 		if(_gecko_checkrecv()) {
 			if(!_gecko_recvbyte(ptr))
@@ -184,7 +184,7 @@ static int gecko_sendbuffer_safe(const void *buffer, u32 size)
 
 	if((read32(HW_EXICTRL) & EXICTRL_ENABLE_EXI) == 0)
 		return left;
-	
+
 	while(left>0) {
 		if(_gecko_checksend()) {
 			if(!_gecko_sendbyte(*ptr))
@@ -250,6 +250,13 @@ int gecko_printf(const char *fmt, ...)
 #endif
 }
 #endif
+
+void gecko_send(const char *bufffer, u32 size) {
+	if (!gecko_console_enabled)
+		return;
+
+	gecko_sendbuffer(bufffer, size);
+}
 
 // irq context
 
@@ -356,10 +363,15 @@ void gecko_process(void) {
 	// done receiving, handle the command
 	switch (_gecko_cmd) {
 	case GECKO_CMD_BIN_ARM:
+		gecko_printf("arm bin upload complete\n");
 		h = (ioshdr *) (u32 *) 0x0;
+
+		gecko_printf("size: %i\n", h->hdrsize);
 
 		if (h->hdrsize != sizeof (ioshdr))
 			goto cleanup;
+
+		gecko_printf("elf header: %08x %08x\n", *(u32 *) (h->hdrsize + h->loadersize), *(u32 *) (h->hdrsize + h->loadersize + 4));
 
 		if (memcmp("\x7F" "ELF\x01\x02\x01",
 					(void *) (h->hdrsize + h->loadersize), 7))
