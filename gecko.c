@@ -145,18 +145,58 @@ static int gecko_sendbuffer(const void *buffer, u32 size)
 	while(left>0) {
 		if(!_gecko_sendbyte(*ptr))
 			break;
-		if(*ptr == '\n') {
-#ifdef GECKO_LFCR
-			_gecko_sendbyte('\r');
-#endif
-			break;
-		}
 		ptr++;
 		left--;
 	}
 	return (size - left);
 }
 #endif
+
+// Random checksum I pulled out of my ass
+u16 checksum(const void* buffer, u32 size) {
+	u32 sum = 0xaa55aa55;
+    u8 *d = (u8 *)buffer;
+
+    while (size--) {
+        sum *= 31337;
+        sum += (*d++) ^ (sum >> 24);
+    }
+    return (sum & 0xffff) ^ (sum >> 16);
+}
+
+static int gecko_sendpacket_fragment(u32 channel, const u8 *buffer, u32 size) {
+	u16 sum = checksum(buffer, size);
+	_gecko_sendbyte(0x01); // header
+	_gecko_sendbyte(channel); // channel id byte
+	_gecko_sendbyte(size & 255); // size (little endian)
+	_gecko_sendbyte((size >> 8) & 255);
+	int ret = gecko_sendbuffer(buffer, size);
+
+	// checksum
+	_gecko_sendbyte(sum & 255);
+	_gecko_sendbyte((sum >> 8) & 255);
+
+	_gecko_sendbyte(0); // end byte
+
+	return ret;
+}
+
+static int gecko_sendpacket(u32 channel, const void *buffer, u32 size) {
+	u32 offset = 0;
+
+	// break into packets of 4KB
+	while (offset < size) {
+		u32 remaining = size - offset;
+		u32 clamped = remaining > 0xfff ? 0xfff : remaining;
+		int ret = gecko_sendpacket_fragment(channel, (u8*)buffer + offset, clamped);
+		if (ret != 0) {
+			return offset + ret;
+		}
+		offset += clamped;
+	}
+
+	return 0;
+}
 
 #if 0
 static int gecko_recvbuffer_safe(void *buffer, u32 size)
@@ -246,7 +286,7 @@ int gecko_printf(const char *fmt, ...)
 #ifdef GECKO_SAFE
 	return gecko_sendbuffer_safe(buffer, i);
 #else
-	return gecko_sendbuffer(buffer, i);
+	return gecko_sendpacket(CHAN_MINI_LOG, buffer, i);
 #endif
 }
 #endif
@@ -255,7 +295,7 @@ void gecko_send(const char *bufffer, u32 size) {
 	if (!gecko_console_enabled)
 		return;
 
-	gecko_sendbuffer(bufffer, size);
+	gecko_sendpacket(CHAN_POWERPC_LOG, bufffer, size);
 }
 
 // irq context

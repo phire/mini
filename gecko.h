@@ -38,5 +38,10 @@ void gecko_process(void);
 #define gecko_timer(...) do { } while(0)
 #endif
 
+enum Channel {
+	CHAN_MINI_LOG = 0x4,
+	CHAN_POWERPC_LOG = 0x85,
+};
+
 #endif
 
