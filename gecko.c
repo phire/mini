@@ -339,7 +339,7 @@ void gecko_process(void) {
 			_gecko_state = GECKO_STATE_RECEIVE_BUFFER_SIZE;
 			_gecko_receive_len = 0;
 			_gecko_receive_left = 4;
-			_gecko_receive_buffer = (u8 *) 0x0; // yarly
+			_gecko_receive_buffer = (u8 *) 0x10100000; // yarly
 
 			_gecko_cmd_start_time = read32(HW_TIMER);
 
@@ -404,7 +404,7 @@ void gecko_process(void) {
 	switch (_gecko_cmd) {
 	case GECKO_CMD_BIN_ARM:
 		gecko_printf("arm bin upload complete\n");
-		h = (ioshdr *) (u32 *) 0x0;
+		h = (ioshdr *) (u32 *) 0x10100000;
 
 		gecko_printf("size: %i\n", h->hdrsize);
 
