@@ -27,6 +27,12 @@ Copyright (C) 2009		Andre Heider "dhewg" <dhewg@wiibrew.org>
 static u8 gecko_found = 0;
 static u8 gecko_console_enabled = 0;
 
+static u8 recv_buf[255];
+static u32 recv_buff_offset = 0;
+
+static u8 was_recv = 0;
+static u8 was_send = 0;
+
 static u32 _gecko_command(u32 command)
 {
 	u32 i;
@@ -55,19 +61,12 @@ static u32 _gecko_getid(void)
 	return i;
 }
 
-#ifndef NDEBUG
-static u32 _gecko_sendbyte(u8 sendbyte)
+static u32 _gecko_recvbyte_unbuffered(u8 *recvbyte)
 {
-	u32 i = 0;
-	i = _gecko_command(0xB0000000 | (sendbyte<<20));
-	if (i&0x04000000)
-		return 1; // Return 1 if byte was sent
-	return 0;
-}
-#endif
-
-static u32 _gecko_recvbyte(u8 *recvbyte)
-{
+	if (was_send) {
+		was_send = 0;
+	}
+	was_recv = 1;
 	u32 i = 0;
 	*recvbyte = 0;
 	i = _gecko_command(0xA0000000);
@@ -79,7 +78,46 @@ static u32 _gecko_recvbyte(u8 *recvbyte)
 	return 0;
 }
 
-#if !defined(NDEBUG) && defined(GECKO_SAFE)
+static u32 _gecko_recvbyte(u8 *recvbyte)
+{
+	// Handle any buffered bytes
+	if (recv_buff_offset > 0) {
+		(*recvbyte) = recv_buf[0];
+
+		// Move down
+		for (u32 i = 0; i < recv_buff_offset; i++) {
+			recv_buf[i] = recv_buf[i+1];
+		}
+
+		--recv_buff_offset;
+		return 1;
+	}
+
+	return _gecko_recvbyte_unbuffered(recvbyte);
+}
+
+static u32 _gecko_bufferbyte() {
+	if (recv_buff_offset > sizeof(recv_buf)) {
+		return 255; // error, buffer full
+	}
+
+	u32 ret = _gecko_recvbyte_unbuffered(&recv_buf[recv_buff_offset]);
+
+	if (ret) {
+		recv_buff_offset++;
+	}
+	return ret;
+}
+
+static u32 _gecko_fill_buffer() {
+	u32 ret = _gecko_bufferbyte();
+	while (ret == 1)
+		ret = _gecko_bufferbyte();
+
+	return ret == 0;
+}
+
+#if 0
 static u32 _gecko_checksend(void)
 {
 	u32 i = 0;
@@ -90,12 +128,67 @@ static u32 _gecko_checksend(void)
 }
 #endif
 
-static u32 _gecko_checkrecv(void)
+static u32 _gecko_checkrecv_unbuffered(void)
 {
 	u32 i = 0;
 	i = _gecko_command(0xD0000000);
 	if (i&0x04000000)
 		return 1; // Return 1 if safe to recv
+	return 0;
+}
+
+static u32 _gecko_checkrecv(void)
+{
+	if (recv_buff_offset)
+		return 1;
+	return _gecko_checkrecv_unbuffered();
+}
+
+static u32 _gecko_sendbyte_inner(u8 sendbyte)
+{
+	if (was_recv) {
+		was_recv = 0;
+	}
+
+	was_send = 1;
+
+	u32 i = 0;
+	i = _gecko_command(0xB0000000 | (sendbyte<<20));
+	if (i&0x04000000) {
+		return 1; // Return 1 if byte was sent
+	}
+	return 0;
+}
+
+static u32 _gecko_sendbyte(u8 sendbyte)
+{
+	// Major design flaw with the usbgecko, or at least the usbgecko clone I have:
+	// Any attempt to tx while an rx byte is waiting appears to drop bytes
+
+	// The required workaround here is not cheap :(
+
+	// if (!was_recv)
+	// 	return _gecko_sendbyte_inner(sendbyte);
+
+	int retries = 10;
+	while (retries--) {
+		// Are we blocked by an rx byte?
+		if (_gecko_checkrecv_unbuffered()) {
+			// yes, try to buffer them
+			if (!_gecko_fill_buffer()) {
+				return 0; // buffer overflowed
+			}
+		} else {
+			// It's safe to send
+			if(_gecko_sendbyte_inner(sendbyte)) {
+				return 1;
+			}
+
+			// tx buffer full? sleep and retry
+			udelay(1000);
+		}
+	}
+
 	return 0;
 }
 
@@ -120,23 +213,7 @@ static void gecko_flush(void)
 	while(_gecko_recvbyte(&tmp));
 }
 
-#if 0
-static int gecko_recvbuffer(void *buffer, u32 size)
-{
-	u32 left = size;
-	char *ptr = (char*)buffer;
 
-	while(left>0) {
-		if(!_gecko_recvbyte(ptr))
-			break;
-		ptr++;
-		left--;
-	}
-	return (size - left);
-}
-#endif
-
-#if !defined(NDEBUG) && !defined(GECKO_SAFE)
 static int gecko_sendbuffer(const void *buffer, u32 size)
 {
 	u32 left = size;
@@ -150,7 +227,6 @@ static int gecko_sendbuffer(const void *buffer, u32 size)
 	}
 	return (size - left);
 }
-#endif
 
 // Random checksum I pulled out of my ass
 u16 checksum(const void* buffer, u32 size) {
@@ -166,17 +242,19 @@ u16 checksum(const void* buffer, u32 size) {
 
 static int gecko_sendpacket_fragment(u32 channel, const u8 *buffer, u32 size) {
 	u16 sum = checksum(buffer, size);
-	_gecko_sendbyte(0x01); // header
-	_gecko_sendbyte(channel); // channel id byte
-	_gecko_sendbyte(size & 255); // size (little endian)
-	_gecko_sendbyte((size >> 8) & 255);
-	int ret = gecko_sendbuffer(buffer, size);
+
+	int ret;
+	ret  = _gecko_sendbyte(0x01); // header
+	ret &= _gecko_sendbyte(channel); // channel id byte
+	ret &= _gecko_sendbyte(size & 255); // size (little endian)
+	ret &= _gecko_sendbyte((size >> 8) & 255);
+	ret &= gecko_sendbuffer(buffer, size);
 
 	// checksum
-	_gecko_sendbyte(sum & 255);
-	_gecko_sendbyte((sum >> 8) & 255);
+	ret &= _gecko_sendbyte(sum & 255);
+	ret &= _gecko_sendbyte((sum >> 8) & 255);
 
-	_gecko_sendbyte(0); // end byte
+	ret &= _gecko_sendbyte(0); // end byte
 
 	return ret;
 }
@@ -197,51 +275,6 @@ static int gecko_sendpacket(u32 channel, const void *buffer, u32 size) {
 
 	return 0;
 }
-
-#if 0
-static int gecko_recvbuffer_safe(void *buffer, u32 size)
-{
-	u32 left = size;
-	char *ptr = (char*)buffer;
-
-	while(left>0) {
-		if(_gecko_checkrecv()) {
-			if(!_gecko_recvbyte(ptr))
-				break;
-			ptr++;
-			left--;
-		}
-	}
-	return (size - left);
-}
-#endif
-
-#if !defined(NDEBUG) && defined(GECKO_SAFE)
-static int gecko_sendbuffer_safe(const void *buffer, u32 size)
-{
-	u32 left = size;
-	char *ptr = (char*)buffer;
-
-	if((read32(HW_EXICTRL) & EXICTRL_ENABLE_EXI) == 0)
-		return left;
-
-	while(left>0) {
-		if(_gecko_checksend()) {
-			if(!_gecko_sendbyte(*ptr))
-				break;
-			if(*ptr == '\n') {
-#ifdef GECKO_LFCR
-				_gecko_sendbyte('\r');
-#endif
-				break;
-			}
-			ptr++;
-			left--;
-		}
-	}
-	return (size - left);
-}
-#endif
 
 void gecko_init(void)
 {
@@ -271,7 +304,6 @@ u8 gecko_enable_console(const u8 enable)
 	return gecko_console_enabled;
 }
 
-#ifndef NDEBUG
 int gecko_printf(const char *fmt, ...)
 {
 	if (!gecko_console_enabled)
@@ -285,13 +317,8 @@ int gecko_printf(const char *fmt, ...)
 	i = vsprintf(buffer, fmt, args);
 	va_end(args);
 
-#ifdef GECKO_SAFE
-	return gecko_sendbuffer_safe(buffer, i);
-#else
 	return gecko_sendpacket(CHAN_MINI_LOG, buffer, i);
-#endif
 }
-#endif
 
 void gecko_send(const char *bufffer, u32 size) {
 	if (!gecko_console_enabled)
@@ -311,35 +338,9 @@ void gecko_handlepacket() {
 		packet_channel, packet_size, expected, actual);
 	gecko_printf("Data:");
 
-	for (u32 i = 0; i < packet_size; i++)
-		gecko_printf("%02x ", *(packet_buffer + i));
+	for (u32 i = 0; i < (packet_size + 3); i++)
+		gecko_printf("%02x ", packet_buffer[i]);
 	gecko_printf("\n");
-
-	// Memory Card Port A (Channel 0, Device 0, Frequency 3 (1Mhz Clock))
-	write32(EXI0_CSR, 0x80 | (4 << 4));
-	write32(EXI0_DATA, 0x00000000);
-	write32(EXI0_CR, 0x19); // two byte immediate read/write
-	while (read32(EXI0_CR) & 1);
-	write32(EXI0_DATA, 0x00000000);
-	write32(EXI0_CR, 0x39); // four byte immediate read/write
-	while (read32(EXI0_CR) & 1);
-	u32 i = read32(EXI0_DATA);
-
-
-	gecko_printf("exiA 88 id = %08x\n", i);
-
-	// for (int i=0; i < strlen("Hello World!\n");) {
-	// 	char c = "Hello World!\n"[i];
-	// 	write32(EXI0_DATA, 0xB0000000 | c << 20);
-	// 	write32(EXI0_CR, 0x39); // four byte immediate read/write
-	// 	while (read32(EXI0_CR) & 1);
-	// 	//gecko_printf("sent %c, got %08x\n", c, read32(EXI0_DATA));
-	// 	if (read32(EXI0_DATA) & 0x04000000)
-	// 		i++;
-	// }
-
-	write32(EXI0_CSR, 0);
-	gecko_printf("sent\n");
 }
 
 // irq context
@@ -417,6 +418,7 @@ void gecko_process(void) {
 				}
 
 				_gecko_state = GECKO_STATE_RECEIVE_PACKET;
+				gecko_printf("packet_start,,,,");
 				_gecko_receive_len = 0;
 				_gecko_receive_left = packet_size + 3;
 				_gecko_receive_buffer = packet_buffer;
@@ -467,10 +469,13 @@ void gecko_process(void) {
 
 			_gecko_receive_buffer++;
 			_gecko_receive_left--;
+			gecko_printf(".");
 		}
 
-		if (!_gecko_receive_left)
+		if (!_gecko_receive_left) {
+			gecko_printf(".\n");
 			break;
+		}
 
 		return;
 	}
