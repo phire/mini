@@ -187,7 +187,7 @@ static int gecko_sendpacket(u32 channel, const void *buffer, u32 size) {
 	// break into packets of 4KB
 	while (offset < size) {
 		u32 remaining = size - offset;
-		u32 clamped = remaining > 0xfff ? 0xfff : remaining;
+		u32 clamped = remaining > MAX_PACKET_SIZE ? MAX_PACKET_SIZE : remaining;
 		int ret = gecko_sendpacket_fragment(channel, (u8*)buffer + offset, clamped);
 		if (ret != 0) {
 			return offset + ret;
@@ -256,6 +256,8 @@ void gecko_init(void)
 
 	gecko_flush();
 	gecko_console_enabled = 1;
+
+	gecko_printf("gecko id: %08x\n", _gecko_getid());
 }
 
 u8 gecko_enable_console(const u8 enable)
@@ -298,11 +300,54 @@ void gecko_send(const char *bufffer, u32 size) {
 	gecko_sendpacket(CHAN_POWERPC_LOG, bufffer, size);
 }
 
+u32 packet_channel = 0;
+u32 packet_size = 0;
+static u8 packet_buffer[MAX_PACKET_SIZE + 3];
+
+void gecko_handlepacket() {
+	u32 expected = packet_buffer[packet_size] | (packet_buffer[packet_size+1] << 8);
+	u32 actual = checksum(packet_buffer, packet_size);
+	gecko_printf("Revc Packet: chan(%x), size(%i), checksum(%04x, %04x)\n",
+		packet_channel, packet_size, expected, actual);
+	gecko_printf("Data:");
+
+	for (u32 i = 0; i < packet_size; i++)
+		gecko_printf("%02x ", *(packet_buffer + i));
+	gecko_printf("\n");
+
+	// Memory Card Port A (Channel 0, Device 0, Frequency 3 (1Mhz Clock))
+	write32(EXI0_CSR, 0x80 | (4 << 4));
+	write32(EXI0_DATA, 0x00000000);
+	write32(EXI0_CR, 0x19); // two byte immediate read/write
+	while (read32(EXI0_CR) & 1);
+	write32(EXI0_DATA, 0x00000000);
+	write32(EXI0_CR, 0x39); // four byte immediate read/write
+	while (read32(EXI0_CR) & 1);
+	u32 i = read32(EXI0_DATA);
+
+
+	gecko_printf("exiA 88 id = %08x\n", i);
+
+	// for (int i=0; i < strlen("Hello World!\n");) {
+	// 	char c = "Hello World!\n"[i];
+	// 	write32(EXI0_DATA, 0xB0000000 | c << 20);
+	// 	write32(EXI0_CR, 0x39); // four byte immediate read/write
+	// 	while (read32(EXI0_CR) & 1);
+	// 	//gecko_printf("sent %c, got %08x\n", c, read32(EXI0_DATA));
+	// 	if (read32(EXI0_DATA) & 0x04000000)
+	// 		i++;
+	// }
+
+	write32(EXI0_CSR, 0);
+	gecko_printf("sent\n");
+}
+
 // irq context
 
 #define GECKO_STATE_NONE 0
 #define GECKO_STATE_RECEIVE_BUFFER_SIZE 1
 #define GECKO_STATE_RECEIVE_BUFFER 2
+#define GECKO_STATE_RECEIVE_PACKET 3
 
 #define GECKO_BUFFER_MAX (20 * 1024 * 1024)
 
@@ -315,6 +360,8 @@ static u32 _gecko_state = GECKO_STATE_NONE;
 static u32 _gecko_receive_left = 0;
 static u32 _gecko_receive_len = 0;
 static u8 *_gecko_receive_buffer = NULL;
+
+
 
 void gecko_process(void) {
 	u8 b;
@@ -339,9 +386,12 @@ void gecko_process(void) {
 			_gecko_state = GECKO_STATE_RECEIVE_BUFFER_SIZE;
 			_gecko_receive_len = 0;
 			_gecko_receive_left = 4;
-			_gecko_receive_buffer = (u8 *) 0x10100000; // yarly
+			_gecko_receive_buffer = (u8 *) 0x10100000;
 
 			_gecko_cmd_start_time = read32(HW_TIMER);
+
+			// sorry pal, that memory is mine now
+			powerpc_hang();
 
 			break;
 
@@ -353,6 +403,26 @@ void gecko_process(void) {
 
 			_gecko_cmd_start_time = read32(HW_TIMER);
 
+			// sorry pal, that memory is mine now
+			powerpc_hang();
+
+			break;
+		default:
+			if ((_gecko_cmd & 0xFF000000) == 0x01000000) {
+				packet_channel = (_gecko_cmd >> 16) & 0xff;
+				packet_size = (_gecko_cmd & 0xff) << 8 | ((_gecko_cmd >> 8) & 0xff);
+
+				if (packet_size > MAX_PACKET_SIZE) {
+					packet_size = MAX_PACKET_SIZE;
+				}
+
+				_gecko_state = GECKO_STATE_RECEIVE_PACKET;
+				_gecko_receive_len = 0;
+				_gecko_receive_left = packet_size + 3;
+				_gecko_receive_buffer = packet_buffer;
+
+				_gecko_cmd_start_time = read32(HW_TIMER);
+			}
 			break;
 		}
 
@@ -372,9 +442,6 @@ void gecko_process(void) {
 
 			_gecko_state = GECKO_STATE_RECEIVE_BUFFER;
 			_gecko_receive_left = _gecko_receive_len;
-
-			// sorry pal, that memory is mine now
-			powerpc_hang();
 		}
 
 		return;
@@ -392,6 +459,22 @@ void gecko_process(void) {
 			break;
 
 		return;
+
+	case GECKO_STATE_RECEIVE_PACKET: {
+		while (_gecko_receive_left) {
+			if (!_gecko_checkrecv() || !_gecko_recvbyte(_gecko_receive_buffer))
+				return;
+
+			_gecko_receive_buffer++;
+			_gecko_receive_left--;
+		}
+
+		if (!_gecko_receive_left)
+			break;
+
+		return;
+	}
+
 
 	default:
 		gecko_printf("MINI/GECKO: internal error\n");
@@ -417,12 +500,15 @@ void gecko_process(void) {
 					(void *) (h->hdrsize + h->loadersize), 7))
 			goto cleanup;
 
-		ipc_enqueue_slow(IPC_DEV_SYS, IPC_SYS_JUMP, 1, h->hdrsize);
+		ipc_enqueue_slow(IPC_DEV_SYS, IPC_SYS_JUMP, 1, h->hdrsize + 0x10100000);
 		break;
 
 	case GECKO_CMD_BIN_PPC:
 		ipc_enqueue_slow(IPC_DEV_PPC, IPC_PPC_BOOT, 3,
 							1, (u32) 0x10100000, _gecko_receive_len);
+		break;
+	default:
+		gecko_handlepacket();
 		break;
 	}
 

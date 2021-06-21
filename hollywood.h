@@ -168,6 +168,10 @@ Copyright (C) 2008, 2009	John Kelley <wiidev@kelley.ca>
 #define		EXI2_CR			(EXI2_REG_BASE+0x00c)
 #define		EXI2_DATA		(EXI2_REG_BASE+0x010)
 
+#define     EXI_CSR_CS0  	(1 << 7)
+#define     EXI_CSR_CS1  	(1 << 8)
+#define     EXI_CSR_CS2  	(1 << 9)
+
 #define		EXI_BOOT_BASE		(EXI_REG_BASE+0x040)
 
 /* MEMORY CONTROLLER Registers */

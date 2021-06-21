@@ -38,6 +38,8 @@ void gecko_process(void);
 #define gecko_timer(...) do { } while(0)
 #endif
 
+#define MAX_PACKET_SIZE 0x400 // 1KB
+
 enum Channel {
 	CHAN_MINI_LOG = 0x4,
 	CHAN_POWERPC_LOG = 0x85,
