@@ -259,7 +259,7 @@ static int gecko_sendpacket_fragment(u32 channel, const u8 *buffer, u32 size) {
 	return ret;
 }
 
-static int gecko_sendpacket(u32 channel, const void *buffer, u32 size) {
+int gecko_sendpacket(u32 channel, const void *buffer, u32 size) {
 	u32 offset = 0;
 
 	// break into packets of 4KB
@@ -388,7 +388,6 @@ static u32 _gecko_receive_len = 0;
 static u8 *_gecko_receive_buffer = NULL;
 
 
-
 void gecko_process(void) {
 	u8 b;
 
@@ -443,7 +442,6 @@ void gecko_process(void) {
 				}
 
 				_gecko_state = GECKO_STATE_RECEIVE_PACKET;
-				gecko_printf("packet_start,,,,");
 				_gecko_receive_len = 0;
 				_gecko_receive_left = packet_size + 3;
 				_gecko_receive_buffer = packet_buffer;
@@ -494,11 +492,9 @@ void gecko_process(void) {
 
 			_gecko_receive_buffer++;
 			_gecko_receive_left--;
-			gecko_printf(".");
 		}
 
 		if (!_gecko_receive_left) {
-			gecko_printf(".\n");
 			break;
 		}
 

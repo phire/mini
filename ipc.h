@@ -17,6 +17,12 @@ Copyright (C) 2009		John Kelley <wiidev@kelley.ca>
 
 #include "types.h"
 
+enum IPC_ENDPOINT {
+	NoEndpoint,
+	IPC_PowerPC,
+	RPC_Gecko
+};
+
 /* For the sake of interface compatibility between mini and powerpc code,
    you should try to commit any enhancements you make back upstream so
    that they can be assigned a standard request number.  Otherwise, if
@@ -31,8 +37,13 @@ Copyright (C) 2009		John Kelley <wiidev@kelley.ca>
    Even still, you are encouraged to add in sanity checks and version
    checking to prevent strange bugs or even data loss.  --bushing */
 
-#define IPC_FAST	0x01
-#define IPC_SLOW	0x00
+#define IPC_FAST	 0x01
+#define IPC_SLOW	 0x00
+
+#define IPC_SRC_MASK     0xc0
+#define IPC_SRC_PPC      0x40
+#define IPC_SRC_GECKO    0x80
+#define IPC_SRC_INTERNAL 0xc0 // Comes from somewhere else in mini
 
 #define IPC_DEV_SYS	0x00
 #define IPC_DEV_NAND	0x01
@@ -121,6 +132,14 @@ typedef struct {
 	u32 args[6];
 } ipc_request;
 
+static inline enum IPC_ENDPOINT req_endpoint(volatile ipc_request *req) {
+	if ((req->flags & IPC_SRC_MASK) == IPC_SRC_PPC)
+		return IPC_PowerPC;
+	if ((req->flags & IPC_SRC_MASK) == IPC_SRC_GECKO)
+		return RPC_Gecko;
+	return NoEndpoint;
+}
+
 typedef const struct {
 	char magic[3];
 	char version;
@@ -135,12 +154,14 @@ void ipc_irq(void);
 
 void ipc_initialize(void);
 void ipc_shutdown(void);
-void ipc_post(u32 code, u32 tag, u32 num_args, ...);
-void ipc_flush(void);
+void ipc_post(enum IPC_ENDPOINT, u32 code, u32 tag, u32 num_args, ...);
+void ipc_flush();
 u32  ipc_process_slow(void);
 
 // Enqueues a request in the slow in_queue, use this in IRQ context only.
 void ipc_enqueue_slow(u8 device, u16 req, u32 num_args, ...);
+
+
 
 #endif
 

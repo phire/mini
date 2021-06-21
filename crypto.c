@@ -64,7 +64,7 @@ void crypto_ipc(volatile ipc_request *req)
 			gecko_printf("IPC: unknown SLOW CRYPTO request %04x\n",
 					req->req);
 	}
-	ipc_post(req->code, req->tag, 0);
+	ipc_post(req_endpoint(req), req->code, req->tag, 0);
 }
 
 
@@ -162,6 +162,6 @@ void aes_ipc(volatile ipc_request *req)
 			gecko_printf("IPC: unknown SLOW AES request %04x\n",
 					req->req);
 	}
-	ipc_post(req->code, req->tag, 0);
+	ipc_post(req_endpoint(req), req->code, req->tag, 0);
 }
 

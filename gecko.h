@@ -21,12 +21,10 @@ Copyright (C) 2009		Andre Heider "dhewg" <dhewg@wiibrew.org>
 void gecko_init(void);
 u8 gecko_enable_console(const u8 enable);
 
-#ifdef NDEBUG
-#define gecko_printf(...) do { } while(0)
-#else
 int gecko_printf(const char *fmt, ...) __attribute__((format (printf, 1, 2)));
 void gecko_send(const char *bufffer, u32 size);
-#endif
+int gecko_sendpacket(u32 channel, const void* bufffer, u32 size);
+
 
 void gecko_process(void);
 

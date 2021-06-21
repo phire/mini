@@ -285,7 +285,7 @@ static u32 boot2_patch(ioshdr *hdr) {
 u32 boot2_run(u32 tid_hi, u32 tid_lo) {
 	u32 num_matches;
 	ioshdr *hdr;
-	
+
 	gecko_printf("booting boot2 with title %08x-%08x\n", tid_hi, tid_lo);
 	mem_protect(1, (void *)0x11000000, (void *)0x13FFFFFF);
 
@@ -307,7 +307,7 @@ u32 boot2_run(u32 tid_hi, u32 tid_lo) {
 			panic2(0, PANIC_PATCHFAIL);
 		}
 	}
-	
+
 	hdr->argument = 0x42;
 
 	u32 vector = 0x11000000 + hdr->hdrsize;
@@ -323,19 +323,19 @@ u32 boot2_ipc(volatile ipc_request *req)
 		case IPC_BOOT2_RUN:
 			if(boot2_initialized) {
 				// post first so that the memory protection doesn't kill IPC for the PowerPC
-				ipc_post(req->code, req->tag, 1, boot2_copy);
+				ipc_post(req_endpoint(req), req->code, req->tag, 1, boot2_copy);
 				ipc_flush();
 				vector = boot2_run((u32)req->args[0], (u32)req->args[1]);
 			} else {
-				ipc_post(req->code, req->tag, 1, -1);
+				ipc_post(req_endpoint(req), req->code, req->tag, 1, -1);
 			}
 			break;
 
 		case IPC_BOOT2_TMD:
 			if (boot2_initialized)
-				ipc_post(req->code, req->tag, 1, &tmd);
+				ipc_post(req_endpoint(req), req->code, req->tag, 1, &tmd);
 			else
-				ipc_post(req->code, req->tag, 1, -1);
+				ipc_post(req_endpoint(req), req->code, req->tag, 1, -1);
 
 			break;
 

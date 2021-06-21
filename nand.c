@@ -303,7 +303,7 @@ void nand_ipc(volatile ipc_request *req)
 	switch (req->req) {
 		case IPC_NAND_RESET:
 			nand_reset();
-			ipc_post(req->code, req->tag, 0);
+			ipc_post(req_endpoint(req), req->code, req->tag, 0);
 			break;
 
 		case IPC_NAND_GETID:
@@ -349,10 +349,10 @@ void nand_ipc(volatile ipc_request *req)
 			}
 			gecko_printf("WARNING: setting minimum allowed NAND page to %u\n", new_min_page);
 			nand_min_page = new_min_page;
-			ipc_post(req->code, req->tag, 0);
+			ipc_post(req_endpoint(req), req->code, req->tag, 0);
 			break;
 		case IPC_NAND_GETMINPAGE:
-			ipc_post(req->code, req->tag, 1, nand_min_page);
+			ipc_post(req_endpoint(req), req->code, req->tag, 1, nand_min_page);
 			break;
 		default:
 			gecko_printf("IPC: unknown SLOW NAND request %04x\n",

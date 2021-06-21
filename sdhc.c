@@ -211,7 +211,7 @@ sdhc_host_found(bus_space_tag_t iot, bus_space_handle_t ioh, int usedma)
 	 * not invoke any chipset functions before it is attached.)
 	 */
 	sdmmc_attach(&sc_host);
-	
+
 	return 0;
 
 err:
@@ -249,7 +249,7 @@ sdhc_host_reset(struct sdhc_host *hp)
 	 */
 	if ((error = sdhc_soft_reset(hp, SDHC_RESET_ALL)) != 0) {
 		return (error);
-	}	
+	}
 
 	/* Set data timeout counter value to max for now. */
 	HWRITE1(hp, SDHC_TIMEOUT_CTL, SDHC_TIMEOUT_MAX);
@@ -499,8 +499,8 @@ sdhc_start_command(struct sdhc_host *hp, struct sdmmc_command *cmd)
 	u_int16_t mode;
 	u_int16_t command;
 	int error;
-	
-	DPRINTF(1,("sdhc: start cmd %u arg=%#x data=%p dlen=%d flags=%#x\n", 
+
+	DPRINTF(1,("sdhc: start cmd %u arg=%#x data=%p dlen=%d flags=%#x\n",
 		cmd->c_opcode, cmd->c_arg, cmd->c_data, cmd->c_datalen, cmd->c_flags));
 
 	/*
@@ -635,7 +635,7 @@ sdhc_transfer_data(struct sdhc_host *hp, struct sdmmc_command *cmd)
 	} else
 		gecko_printf("fail.\n");
 
-	
+
 
 #ifdef SDHC_DEBUG
 	/* XXX I forgot why I wanted to know when this happens :-( */
@@ -707,14 +707,14 @@ sdhc_wait_intr_debug(const char *funcname, int line, struct sdhc_host *hp, int m
 	}
 	hp->intr_status &= ~status;
 
-	DPRINTF(2,("sdhc: funcname=%s, line=%d, timo=%d status=%#x intr status=%#x error %#x\n", 
+	DPRINTF(2,("sdhc: funcname=%s, line=%d, timo=%d status=%#x intr status=%#x error %#x\n",
 		funcname, line, timo, status, hp->intr_status, hp->intr_error_status));
-	
+
 	/* Command timeout has higher priority than command complete. */
 	if (ISSET(status, SDHC_ERROR_INTERRUPT)) {
 		gecko_printf("resetting due to error interrupt\n");
 //		sdhc_dump_regs(hp);
-		
+
 		hp->intr_error_status = 0;
 		(void)sdhc_soft_reset(hp, SDHC_RESET_DAT|SDHC_RESET_CMD);
 		status = 0;
@@ -724,7 +724,7 @@ sdhc_wait_intr_debug(const char *funcname, int line, struct sdhc_host *hp, int m
 	if (ISSET(status, SDHC_ERROR_TIMEOUT)) {
 		gecko_printf("not resetting due to timeout\n");
 //		sdhc_dump_regs(hp);
-		
+
 		hp->intr_error_status = 0;
 //		(void)sdhc_soft_reset(hp, SDHC_RESET_DAT|SDHC_RESET_CMD);
 		status = 0;
@@ -743,14 +743,14 @@ sdhc_intr(void)
 
 	DPRINTF(1,("shdc_intr():\n"));
 //	sdhc_dump_regs(&sc_host);
-		
+
 	/* Find out which interrupts are pending. */
 	status = HREAD2(&sc_host, SDHC_NINTR_STATUS);
 	if (!ISSET(status, SDHC_NINTR_STATUS_MASK)) {
 		DPRINTF(1, ("unknown interrupt\n"));
 		return 0;
 	}
-	
+
 	/* Acknowledge the interrupts we are about to handle. */
 	HWRITE2(&sc_host, SDHC_NINTR_STATUS, status);
 	DPRINTF(2,("sdhc: interrupt status=%d\n", status));
@@ -869,7 +869,7 @@ void sdhc_ipc(volatile ipc_request *req)
 		break;
 	case IPC_SDHC_EXIT:
 		sdhc_exit();
-		ipc_post(req->code, req->tag, 0);
+		ipc_post(req_endpoint(req), req->code, req->tag, 0);
 		break;
 	}
 }
