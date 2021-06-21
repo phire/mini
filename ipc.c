@@ -156,9 +156,18 @@ static u32 process_slow(volatile ipc_request *req)
 
 	enum IPC_ENDPOINT endpoint = req_endpoint(req);
 
+	// Sandboxing for PowerPC's IPC
+	//  - ban all devices other than sys
+	//    - ban sys jump
+	if (endpoint == IPC_PowerPC && (req->device != IPC_DEV_SYS || req->req == IPC_SYS_JUMP)) {
+		gecko_printf("PowerPC did illegal IPC %x\n", req->code);
+		return 0;
+	}
+
 	switch(req->device) {
 		case IPC_DEV_SYS:
 			switch(req->req) {
+
 				case IPC_SYS_PING: //PING can be both slow and fast for testing purposes
 					ipc_post(endpoint, req->code, req->tag, 0);
 					break;
@@ -177,7 +186,7 @@ static u32 process_slow(volatile ipc_request *req)
 					u32 size = req->args[1];
 					if (address < 0x017fffff && (address + size) < 0x017fffff) {
 						dc_invalidaterange((void *)req->args[0], size);
-						gecko_send((void *)req->args[0], req->args[1]);
+						gecko_sendpacket(CHAN_POWERPC_LOG, (void *)req->args[0], req->args[1]);
 					} else {
 						gecko_printf("IPC: invalid SENDBUF %08x %08x\n", address, size);
 					}
@@ -252,6 +261,13 @@ static void process_in(enum IPC_ENDPOINT endpoint, volatile ipc_request *req)
 	if(req->flags & IPC_FAST) {
 		switch(req->device) {
 			case IPC_DEV_SYS:
+				// Sandboxing for PowerPC's IPC
+				//  - ban all memory access
+				if (endpoint == IPC_PowerPC && req->req != IPC_SYS_PING) {
+					gecko_printf("PowerPC did illegal IPC sys:%x\n", req->req);
+					return;
+				}
+
 				// handle fast SYS requests here
 				switch(req->req) {
 					case IPC_SYS_PING:
