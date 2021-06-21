@@ -30,6 +30,10 @@ void gecko_send(const char *bufffer, u32 size);
 
 void gecko_process(void);
 
+typedef void (*recv_fn_t)(u32, u8*);
+
+void register_recv(u32 channel, recv_fn_t fn);
+
 #else
 #define gecko_init(...) do { } while(0)
 #define gecko_enable_console(...) do { } while(0)

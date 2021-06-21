@@ -327,6 +327,22 @@ void gecko_send(const char *bufffer, u32 size) {
 	gecko_sendpacket(CHAN_POWERPC_LOG, bufffer, size);
 }
 
+#define NUM_RECV_FNS 10
+
+static struct recv_fn_entry {
+	u32 channel;
+	recv_fn_t fn;
+} recv_fns[NUM_RECV_FNS];
+static u32 recv_fn_count = 0;
+
+void register_recv(u32 channel, recv_fn_t fn) {
+	if (recv_fn_count < NUM_RECV_FNS) {
+		u32 n = recv_fn_count++;
+		recv_fns[n].channel = channel;
+		recv_fns[n].fn = fn;
+	}
+}
+
 u32 packet_channel = 0;
 u32 packet_size = 0;
 static u8 packet_buffer[MAX_PACKET_SIZE + 3];
@@ -338,9 +354,18 @@ void gecko_handlepacket() {
 		packet_channel, packet_size, expected, actual);
 	gecko_printf("Data:");
 
-	for (u32 i = 0; i < (packet_size + 3); i++)
+	for (u32 i = 0; i < (packet_size ); i++)
 		gecko_printf("%02x ", packet_buffer[i]);
 	gecko_printf("\n");
+
+	if (expected != actual)
+		return;
+
+	for (u32 i = 0; i < recv_fn_count; i++) {
+		if (recv_fns[i].channel == packet_channel) {
+			recv_fns[i].fn(packet_size, packet_buffer);
+		}
+	}
 }
 
 // irq context
