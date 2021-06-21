@@ -48,7 +48,7 @@ void irq_handler(void)
 {
 	u32 enabled = read32(HW_ARMIRQMASK);
 	u32 flags = read32(HW_ARMIRQFLAG);
-	
+
 	//gecko_printf("In IRQ handler: 0x%08x 0x%08x 0x%08x\n", enabled, flags, flags & enabled);
 
 	flags = flags & enabled;
@@ -59,12 +59,16 @@ void irq_handler(void)
 
 		write32(HW_ARMIRQFLAG, IRQF_TIMER);
 	}
+
+#ifndef DISABLE_UNNEDDED_HARDWARE
 	if(flags & IRQF_NAND) {
 //		gecko_printf("IRQ: NAND\n");
 		write32(NAND_CMD, 0x7fffffff); // shut it up
 		write32(HW_ARMIRQFLAG, IRQF_NAND);
 		nand_irq();
 	}
+#endif
+
 	if(flags & IRQF_GPIO1B) {
 //		gecko_printf("IRQ: GPIO1B\n");
 		write32(HW_GPIO1BINTFLAG, 0xFFFFFF); // shut it up
@@ -84,6 +88,7 @@ void irq_handler(void)
 		ipc_irq();
 		write32(HW_ARMIRQFLAG, IRQF_IPC);
 	}
+#ifndef DISABLE_UNNEDDED_HARDWARE
 	if(flags & IRQF_AES) {
 //		gecko_printf("IRQ: AES\n");
 		write32(HW_ARMIRQFLAG, IRQF_AES);
@@ -93,7 +98,8 @@ void irq_handler(void)
 		write32(HW_ARMIRQFLAG, IRQF_SDHC);
 		sdhc_irq();
 	}
-	
+#endif
+
 	flags &= ~IRQF_ALL;
 	if(flags) {
 		gecko_printf("IRQ: unknown 0x%08x\n", flags);

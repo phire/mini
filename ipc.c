@@ -196,6 +196,7 @@ static u32 process_slow(volatile ipc_request *req)
 					gecko_printf("IPC: unknown SLOW SYS request %04x\n", req->req);
 			}
 			break;
+#ifndef DISABLE_UNNEDDED_HARDWARE
 		case IPC_DEV_NAND:
 			nand_ipc(req);
 			break;
@@ -214,6 +215,7 @@ static u32 process_slow(volatile ipc_request *req)
 		case IPC_DEV_BOOT2:
 			return boot2_ipc(req);
 			break;
+#endif
 		case IPC_DEV_PPC:
 			powerpc_ipc(req);
 			break;

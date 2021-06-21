@@ -59,6 +59,7 @@ static Elf32_Phdr phdrs[PHDR_MAX];
 
 int powerpc_boot_file(const char *path)
 {
+	#ifndef DISABLE_UNNEDDED_HARDWARE
 	u32 read;
 	FIL fd;
 	FRESULT fres;
@@ -68,7 +69,7 @@ int powerpc_boot_file(const char *path)
 		return -fres;
 
 	fres = f_read(&fd, &elfhdr, sizeof(elfhdr), &read);
-	
+
 	if (fres != FR_OK)
 		return -fres;
 
@@ -144,6 +145,10 @@ int powerpc_boot_file(const char *path)
 	gecko_printf("PPC booted!\n");
 
 	return 0;
+	#else
+	gecko_printf("powerpc_boot_from_file is unsupported\n");
+	return -1;
+	#endif
 }
 
 int powerpc_boot_mem(const u8 *addr, u32 len)

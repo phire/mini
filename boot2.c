@@ -10,6 +10,8 @@ Copyright (C) 2009		Andre Heider "dhewg" <dhewg@wiibrew.org>
 # see file COPYING or http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
 */
 
+#ifndef DISABLE_UNNEDDED_HARDWARE
+
 #include "types.h"
 #include "elf.h"
 #include "nand.h"
@@ -345,4 +347,6 @@ u32 boot2_ipc(volatile ipc_request *req)
 
 	return vector;
 }
+
+#endif
 

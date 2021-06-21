@@ -9,6 +9,8 @@ Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 # see file COPYING or http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
 */
 
+#ifndef DISABLE_UNNEDDED_HARDWARE
+
 #include "crypto.h"
 #include "hollywood.h"
 #include "utils.h"
@@ -165,3 +167,4 @@ void aes_ipc(volatile ipc_request *req)
 	ipc_post(req_endpoint(req), req->code, req->tag, 0);
 }
 
+#endif

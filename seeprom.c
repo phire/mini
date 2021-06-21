@@ -8,6 +8,8 @@ Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 # see file COPYING or http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
 */
 
+#ifndef DISABLE_UNNEDDED_HARDWARE
+
 #include "types.h"
 #include "utils.h"
 #include "hollywood.h"
@@ -73,3 +75,4 @@ int seeprom_read(void *dst, int offset, int size)
 	return size;
 }
 
+#endif

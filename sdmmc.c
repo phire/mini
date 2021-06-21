@@ -8,6 +8,8 @@ Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 # see file COPYING or http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
 */
 
+#ifndef DISABLE_UNNEDDED_HARDWARE
+
 #include "bsdtypes.h"
 #include "sdhc.h"
 #include "gecko.h"
@@ -62,7 +64,7 @@ void sdmmc_attach(sdmmc_chipset_handle_t handle)
 void sdmmc_abort(void) {
 	struct sdmmc_command cmd;
 	gecko_printf("abortion kthx\n");
-	
+
 	memset(&cmd, 0, sizeof(cmd));
 	cmd.c_opcode = MMC_STOP_TRANSMISSION;
 	cmd.c_arg = 0;
@@ -84,7 +86,7 @@ void sdmmc_needs_discover(void)
 		card.inserted = 0;
 		return;
 	}
-	
+
 	DPRINTF(1, ("sdmmc: enabling power\n"));
 	if (sdhc_bus_power(card.handle, 1) != 0) {
 		gecko_printf("sdmmc: powerup failed for card\n");
@@ -129,7 +131,7 @@ void sdmmc_needs_discover(void)
 	int tries;
 	for (tries = 100; tries > 0; tries--) {
 		udelay(100000);
-	
+
 		memset(&cmd, 0, sizeof(cmd));
 		cmd.c_opcode = MMC_APP_CMD;
 		cmd.c_arg = 0;
@@ -138,7 +140,7 @@ void sdmmc_needs_discover(void)
 
 		if (cmd.c_error)
 			continue;
-	
+
 		memset(&cmd, 0, sizeof(cmd));
 		cmd.c_opcode = SD_APP_OP_COND;
 		cmd.c_arg = ocr;
@@ -162,7 +164,7 @@ void sdmmc_needs_discover(void)
 	else
 		card.sdhc_blockmode = 0;
 	DPRINTF(2, ("sdmmc: SDHC: %d\n", card.sdhc_blockmode));
-	
+
 	u8 *resp;
 	DPRINTF(2, ("sdmmc: MMC_ALL_SEND_CID\n"));
 	memset(&cmd, 0, sizeof(cmd));
@@ -177,10 +179,10 @@ void sdmmc_needs_discover(void)
 
 	card.cid = MMC_R1(cmd.c_resp);
 	resp = (u8 *)cmd.c_resp;
-	gecko_printf("CID: mid=%02x name='%c%c%c%c%c%c%c' prv=%d.%d psn=%02x%02x%02x%02x mdt=%d/%d\n", resp[14], 
-		resp[13],resp[12],resp[11],resp[10],resp[9],resp[8],resp[7], resp[6], resp[5] >> 4, resp[5] & 0xf, 
+	gecko_printf("CID: mid=%02x name='%c%c%c%c%c%c%c' prv=%d.%d psn=%02x%02x%02x%02x mdt=%d/%d\n", resp[14],
+		resp[13],resp[12],resp[11],resp[10],resp[9],resp[8],resp[7], resp[6], resp[5] >> 4, resp[5] & 0xf,
 		resp[4], resp[3], resp[2], resp[0] & 0xf, 2000 + (resp[0] >> 4));
-		
+
 	DPRINTF(2, ("sdmmc: SD_SEND_RELATIVE_ADDRESS\n"));
 	memset(&cmd, 0, sizeof(cmd));
 	cmd.c_opcode = SD_SEND_RELATIVE_ADDR;
@@ -226,7 +228,7 @@ void sdmmc_needs_discover(void)
 		taac = resp[13];
 		nsac = resp[12];
 		read_bl_len = resp[9] & 0xF;
-		
+
 		c_size = (resp[8] & 3) << 10;
 		c_size |= (resp[7] << 2);
 		c_size |= (resp[6] >> 6);
@@ -277,7 +279,7 @@ int sdmmc_select(void)
 	sdhc_exec_command(card.handle, &cmd);
 	gecko_printf("%s: resp=%x\n", __FUNCTION__, MMC_R1(cmd.c_resp));
 //	sdhc_dump_regs(card.handle);
-	
+
 //	gecko_printf("present state = %x\n", HREAD4(hp, SDHC_PRESENT_STATE));
 	if (cmd.c_error) {
 		gecko_printf("sdmmc: MMC_SELECT card failed with %d.\n", cmd.c_error);
@@ -410,7 +412,7 @@ int sdmmc_get_sectors(void)
 	}
 
 //	sdhc_error(sdhci->reg_base, "num sectors = %u", sdhci->num_sectors);
-	
+
 	return card.num_sectors;
 }
 #endif
@@ -446,4 +448,6 @@ void sdmmc_ipc(volatile ipc_request *req)
 		break;
 	}
 }
+#endif
+
 #endif

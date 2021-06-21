@@ -36,8 +36,6 @@ FATFS fatfs;
 
 u32 _main(void *base)
 {
-	FRESULT fres;
-	int res;
 	u32 vector;
 	(void)base;
 
@@ -62,6 +60,11 @@ u32 _main(void *base)
 	irq_set_alarm(20, 1);
 	gecko_printf("Interrupts initialized\n");
 
+	gecko_printf("Initializing IPC...\n");
+	ipc_initialize();
+
+#ifndef DISABLE_UNNEDDED_HARDWARE
+
 	crypto_initialize();
 	gecko_printf("crypto support initialized\n");
 
@@ -70,14 +73,11 @@ u32 _main(void *base)
 
 	boot2_init();
 
-	gecko_printf("Initializing IPC...\n");
-	ipc_initialize();
-
 	gecko_printf("Initializing SDHC...\n");
 	sdhc_init();
 
 	gecko_printf("Mounting SD...\n");
-	fres = f_mount(0, &fatfs);
+	FRESULT fres = f_mount(0, &fatfs);
 
 	if (read32(0x0d800190) & 2) {
 		gecko_printf("GameCube compatibility mode detected...\n");
@@ -89,6 +89,8 @@ u32 _main(void *base)
 		gecko_printf("Error %d while trying to mount SD\n", fres);
 		panic2(0, PANIC_MOUNT);
 	}
+
+#endif
 
 	gecko_printf("Going into IPC mainloop...\n");
 	gecko_printf("Waiting for RPC\n");

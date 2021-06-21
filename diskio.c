@@ -9,6 +9,8 @@ Copyright (C) 2008, 2009	Haxx Enterprises <bushing@gmail.com>
 # see file COPYING or http://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
 */
 
+#ifndef DISABLE_UNNEDDED_HARDWARE
+
 #include "diskio.h"
 #include "string.h"
 #include "sdmmc.h"
@@ -74,3 +76,5 @@ DRESULT disk_ioctl (BYTE drv, BYTE ctrl, void *buff) {
 	return RES_PARERR;
 }
 #endif /* _USE_IOCTL */
+
+#endif

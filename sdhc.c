@@ -20,6 +20,8 @@
  * Simplified Specification Version 1.00 (www.sdcard.com).
  */
 
+#ifndef DISABLE_UNNEDDED_HARDWARE
+
 #include "bsdtypes.h"
 #include "sdmmc.h"
 #include "sdhc.h"
@@ -873,4 +875,6 @@ void sdhc_ipc(volatile ipc_request *req)
 		break;
 	}
 }
+#endif
+
 #endif

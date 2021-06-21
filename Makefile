@@ -2,12 +2,13 @@ include starlet.mk
 
 # enabled usbgecko support
 CFLAGS += -DCAN_HAZ_USBGECKO
-# disables debug spew over usbgecko
-#CFLAGS += -DNDEBUG
-# enables LFCR linefeeds for usbgecko output, useful for some terminal apps
-#CFLAGS += -DGECKO_LFCR
-# uses the 'safe' version of the usbgecko receive and send functions
-#CFLAGS += -DGECKO_SAFE
+
+# Disable hardware we don't want
+# 	This includes NAND, CRYPTO, MMC, SD, EEPROM
+#   as all file systems are now disabled, the fat32 driver is also disabled
+#
+# This saves a lot of memory and makes things slightly safer.
+CFLAGS += -DDISABLE_UNNEDDED_HARDWARE
 
 ASFLAGS += -D_LANGUAGE_ASSEMBLY
 CFLAGS += -DCAN_HAZ_IRQ -DCAN_HAZ_IPC
