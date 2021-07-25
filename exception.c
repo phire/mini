@@ -91,7 +91,7 @@ void exc_handler(u32 type, u32 spsr, u32 *regs)
 
 	switch (type) {
 		case 3: // INSTR ABORT
-		case 4: // DATA ABORT 
+		case 4: // DATA ABORT
 			if(type == 3)
 				fsr = get_ifsr();
 			else
@@ -111,6 +111,8 @@ void exc_handler(u32 type, u32 spsr, u32 *regs)
 		gecko_printf("%08x: *%08x %08x %08x %08x\n", pc, read32(pc), read32(pc+4), read32(pc+8), read32(pc+12));
 		gecko_printf("%08x:  %08x %08x %08x %08x\n", pc+16, read32(pc+16), read32(pc+20), read32(pc+24), read32(pc+28));
 	}
-	panic2(0, PANIC_EXCEPTION);
+
+	gecko_printf("Restarting\n");
+	clear32(HW_RESETS, 1); // Reset whole system
 }
 
