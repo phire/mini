@@ -173,6 +173,7 @@ static u32 process_slow(volatile ipc_request *req)
 					ipc_post(endpoint, req_get_orig_code(req), req->tag, 0);
 					break;
 				case IPC_SYS_JUMP:
+					gecko_printf("sysjump %x\n", req->args[0]);
 					return req->args[0];
 				case IPC_SYS_GETVERS:
 					ipc_post(endpoint, req_get_orig_code(req), req->tag, 1, MINI_VERSION_MAJOR << 16 | MINI_VERSION_MINOR);

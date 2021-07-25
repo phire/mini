@@ -358,8 +358,10 @@ void gecko_handlepacket() {
 	//  	gecko_printf("%02x ", packet_buffer[i]);
 	// gecko_printf("\n");
 
-	if (expected != actual)
+	if (expected != actual) {
+		gecko_printf("packet checksum failed\n");
 		return;
+	}
 
 	for (u32 i = 0; i < recv_fn_count; i++) {
 		if (recv_fns[i].channel == packet_channel) {
@@ -438,6 +440,7 @@ void gecko_process(void) {
 				packet_size = (_gecko_cmd & 0xff) << 8 | ((_gecko_cmd >> 8) & 0xff);
 
 				if (packet_size > MAX_PACKET_SIZE) {
+					gecko_printf("Packet size clamped\n");
 					packet_size = MAX_PACKET_SIZE;
 				}
 
