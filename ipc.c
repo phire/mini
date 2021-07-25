@@ -169,19 +169,18 @@ static u32 process_slow(volatile ipc_request *req)
 	switch(req->device) {
 		case IPC_DEV_SYS:
 			switch(req->req) {
-
 				case IPC_SYS_PING: //PING can be both slow and fast for testing purposes
-					ipc_post(endpoint, req->code, req->tag, 0);
+					ipc_post(endpoint, req_get_orig_code(req), req->tag, 0);
 					break;
 				case IPC_SYS_JUMP:
 					return req->args[0];
 				case IPC_SYS_GETVERS:
-					ipc_post(endpoint, req->code, req->tag, 1, MINI_VERSION_MAJOR << 16 | MINI_VERSION_MINOR);
+					ipc_post(endpoint, req_get_orig_code(req), req->tag, 1, MINI_VERSION_MAJOR << 16 | MINI_VERSION_MINOR);
 					break;
 				case IPC_SYS_GETGITS:
 					strlcpy((char *)req->args[0], git_version, 32);
 					dc_flushrange((void *)req->args[0], 32);
-					ipc_post(endpoint, req->code, req->tag, 0);
+					ipc_post(endpoint, req_get_orig_code(req), req->tag, 0);
 					break;
 				case IPC_SYS_SENDBUF: {
 					u32 address = req->args[0];
@@ -287,13 +286,13 @@ static void process_in(enum IPC_ENDPOINT endpoint, volatile ipc_request *req)
 						write8(req->args[0], req->args[1]);
 						break;
 					case IPC_SYS_READ32:
-						ipc_post(endpoint, req->code, req->tag, 1, read32(req->args[0]));
+						ipc_post(endpoint, req_get_orig_code(req), req->tag, 1, read32(req->args[0]));
 						break;
 					case IPC_SYS_READ16:
-						ipc_post(endpoint, req->code, req->tag, 1, read16(req->args[0]));
+						ipc_post(endpoint, req_get_orig_code(req), req->tag, 1, read16(req->args[0]));
 						break;
 					case IPC_SYS_READ8:
-						ipc_post(endpoint, req->code, req->tag, 1, read8(req->args[0]));
+						ipc_post(endpoint, req_get_orig_code(req), req->tag, 1, read8(req->args[0]));
 						break;
 					case IPC_SYS_SET32:
 						set32(req->args[0], req->args[1]);

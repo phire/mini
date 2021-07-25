@@ -145,6 +145,12 @@ static inline enum IPC_ENDPOINT req_endpoint(volatile ipc_request *req) {
 	return NoEndpoint;
 }
 
+static inline u32 req_get_orig_code(volatile ipc_request *req) {
+	// We stach endpoint inside code's flags, so we need to mask those out
+	// before responding
+	return req->code & ~(IPC_SRC_MASK << 24);
+}
+
 typedef const struct {
 	char magic[3];
 	char version;
