@@ -185,9 +185,16 @@ static u32 process_slow(volatile ipc_request *req)
 				case IPC_SYS_SENDBUF: {
 					u32 address = req->args[0];
 					u32 size = req->args[1];
-					if (address < 0x017fffff && (address + size) < 0x017fffff) {
-						dc_invalidaterange((void *)req->args[0], size);
-						gecko_sendpacket(CHAN_POWERPC_LOG, (void *)req->args[0], req->args[1]);
+					if (  (address < 0x017fffff && (address + size) < 0x017fffff)
+					   || (address > 0x10000000 && (address + size) < 0x14000000))
+			        {
+						u32 chan = req->args[2];
+						if (endpoint == IPC_PowerPC) {
+							dc_invalidaterange((void *)req->args[0], size);
+							chan = CHAN_POWERPC_LOG;
+						}
+						gecko_sendpacket(chan, (void *)req->args[0], req->args[1]);
+						ipc_post(endpoint, req_get_orig_code(req), req->tag, 1, size);
 					} else {
 						gecko_printf("IPC: invalid SENDBUF %08x %08x\n", address, size);
 					}
