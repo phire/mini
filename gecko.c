@@ -542,8 +542,6 @@ void gecko_process(void) {
 	}
 
 cleanup:
-	gecko_flush();
-
 	_gecko_cmd = 0;
 	_gecko_cmd_start_time = 0;
 	_gecko_state = GECKO_STATE_NONE;
