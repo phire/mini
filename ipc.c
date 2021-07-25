@@ -74,6 +74,8 @@ static vu16 slow_queue_tail;
 static u16 in_head;
 static u16 out_tail;
 
+static u32 write_ptr = 0;
+
 static inline void poke_outtail(u16 num)
 {
 	mask32(HW_IPC_ARMMSG, 0xFFFF, num);
@@ -320,6 +322,18 @@ static void process_in(enum IPC_ENDPOINT endpoint, volatile ipc_request *req)
 					case IPC_SYS_MASK8:
 						mask8(req->args[0], req->args[1], req->args[2]);
 						break;
+					case IPC_SYS_SETPTR:
+						write_ptr = req->args[0];
+						break;
+					case IPC_SYS_GETPTR:
+						ipc_post(endpoint, req_get_orig_code(req), req->tag, 1, write_ptr);
+						break;
+					case IPC_SYS_FLUSH:
+						dc_flushrange((void*)req->args[0], req->args[1]);
+						break;
+					case IPC_SYS_INVALIDATE:
+						dc_invalidaterange((void*)req->args[0], req->args[1]);
+						break;
 					default:
 						gecko_printf("IPC: unknown FAST SYS request %04x\n", req->req);
 						break;
@@ -369,6 +383,12 @@ void rpc_recv(u32 len, u8* msg) {
 	process_in(RPC_Gecko, req);
 }
 
+void write_recv(u32 len, u8* msg) {
+	//gecko_printf("recv %x bytes to %x\n", len, write_ptr);
+	memcpy((void*)write_ptr, msg, len);
+	write_ptr += len;
+}
+
 void ipc_initialize(void)
 {
 	write32(HW_IPC_ARMMSG, 0);
@@ -384,6 +404,9 @@ void ipc_initialize(void)
 
 	// register RPC over usbgecko
 	register_recv(0xc, rpc_recv);
+
+	// Bulk write endpoint
+	register_recv(0x12, write_recv);
 }
 
 void ipc_shutdown(void)
