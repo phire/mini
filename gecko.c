@@ -350,13 +350,13 @@ static u8 packet_buffer[MAX_PACKET_SIZE + 3];
 void gecko_handlepacket() {
 	u32 expected = packet_buffer[packet_size] | (packet_buffer[packet_size+1] << 8);
 	u32 actual = checksum(packet_buffer, packet_size);
-	gecko_printf("Revc Packet: chan(%x), size(%i), checksum(%04x, %04x)\n",
-		packet_channel, packet_size, expected, actual);
-	gecko_printf("Data:");
+	//gecko_printf("Revc Packet: chan(%x), size(%i), checksum(%04x, %04x)\n",
+	// 	packet_channel, packet_size, expected, actual);
+	// gecko_printf("Data:");
 
-	for (u32 i = 0; i < (packet_size ); i++)
-		gecko_printf("%02x ", packet_buffer[i]);
-	gecko_printf("\n");
+	// for (u32 i = 0; i < (packet_size ); i++)
+	//  	gecko_printf("%02x ", packet_buffer[i]);
+	// gecko_printf("\n");
 
 	if (expected != actual)
 		return;

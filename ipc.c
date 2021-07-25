@@ -259,8 +259,8 @@ static void process_in(enum IPC_ENDPOINT endpoint, volatile ipc_request *req)
 
 	//gecko_printf("IPC: process in %d @ %p\n",in_head,req);
 
-	gecko_printf("IPC: req %08x %08x [%08x %08x %08x %08x %08x %08x]\n", req->code, req->tag,
-		req->args[0], req->args[1], req->args[2], req->args[3], req->args[4], req->args[5]);
+	//gecko_printf("IPC: req %08x %08x [%08x %08x %08x %08x %08x %08x]\n", req->code, req->tag,
+	//	req->args[0], req->args[1], req->args[2], req->args[3], req->args[4], req->args[5]);
 
 	if(req->flags & IPC_FAST) {
 		switch(req->device) {
@@ -379,7 +379,7 @@ void ipc_irq(void)
 
 void rpc_recv(u32 len, u8* msg) {
 	ipc_request *req = (ipc_request*) msg;
-	gecko_printf("IPC: received ipc %x from gecko\n", req->tag);
+	//gecko_printf("IPC: received ipc %x from gecko\n", req->tag);
 	process_in(RPC_Gecko, req);
 }
 
