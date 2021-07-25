@@ -390,11 +390,11 @@ static u32 _gecko_receive_len = 0;
 static u8 *_gecko_receive_buffer = NULL;
 
 
-void gecko_process(void) {
+int gecko_process(void) {
 	u8 b;
 
 	if (!gecko_found)
-		return;
+		return 1;
 
 	if (_gecko_cmd_start_time && read32(HW_TIMER) >
 			(_gecko_cmd_start_time + IRQ_ALARM_MS2REG(5000)))
@@ -403,7 +403,7 @@ void gecko_process(void) {
 	switch (_gecko_state) {
 	case GECKO_STATE_NONE:
 		if (!_gecko_checkrecv() || !_gecko_recvbyte(&b))
-			return;
+			return 1;
 
 		_gecko_cmd <<= 8;
 		_gecko_cmd |= b;
@@ -453,12 +453,11 @@ void gecko_process(void) {
 			}
 			break;
 		}
-
-		return;
+		return 0;
 
 	case GECKO_STATE_RECEIVE_BUFFER_SIZE:
 		if (!_gecko_checkrecv() || !_gecko_recvbyte(&b))
-			return;
+			return 1;
 
 		_gecko_receive_len <<= 8;
 		_gecko_receive_len |= b;
@@ -472,42 +471,35 @@ void gecko_process(void) {
 			_gecko_receive_left = _gecko_receive_len;
 		}
 
-		return;
+		return 0;
 
 	case GECKO_STATE_RECEIVE_BUFFER:
 		while (_gecko_receive_left) {
 			if (!_gecko_checkrecv() || !_gecko_recvbyte(_gecko_receive_buffer))
-				return;
+				return 1;
 
 			_gecko_receive_buffer++;
 			_gecko_receive_left--;
 		}
 
-		if (!_gecko_receive_left)
-			break;
-
-		return;
+		break;
 
 	case GECKO_STATE_RECEIVE_PACKET: {
 		while (_gecko_receive_left) {
 			if (!_gecko_checkrecv() || !_gecko_recvbyte(_gecko_receive_buffer))
-				return;
+				return 1;
 
 			_gecko_receive_buffer++;
 			_gecko_receive_left--;
 		}
 
-		if (!_gecko_receive_left) {
-			break;
-		}
-
-		return;
+		break;
 	}
 
 
 	default:
 		gecko_printf("MINI/GECKO: internal error\n");
-		return;
+		return 0;
 	}
 
 	ioshdr *h;
@@ -545,6 +537,8 @@ cleanup:
 	_gecko_cmd = 0;
 	_gecko_cmd_start_time = 0;
 	_gecko_state = GECKO_STATE_NONE;
+
+	return 0;
 }
 
 #endif

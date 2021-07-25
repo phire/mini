@@ -102,7 +102,6 @@ void ipc_post(enum IPC_ENDPOINT dst, u32 code, u32 tag, u32 num_args, ...)
 	va_list ap;
 
 	if (dst == IPC_PowerPC) {
-
 		u32 cookie = irq_kill();
 
 		if(peek_outhead() == ((out_tail + 1)&(IPC_OUT_SIZE-1))) {
@@ -137,9 +136,6 @@ void ipc_post(enum IPC_ENDPOINT dst, u32 code, u32 tag, u32 num_args, ...)
 			}
 			va_end(ap);
 		}
-
-		gecko_printf("Sending ipc response %x to gecko\n", tag);
-
 		gecko_sendpacket(0xd, &req, sizeof(req));
 	}
 }
@@ -439,11 +435,12 @@ u32 ipc_process_slow(void)
 
 		if (!vector)
 		{
-			gecko_process();
+			int stalled = gecko_process();
 
 			u32 cookie = irq_kill();
-			if(slow_queue_head == slow_queue_tail)
+			if(slow_queue_head == slow_queue_tail && stalled) {
 				irq_wait();
+			}
 			irq_restore(cookie);
 		}
 	}

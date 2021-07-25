@@ -26,7 +26,7 @@ void gecko_send(const char *bufffer, u32 size);
 int gecko_sendpacket(u32 channel, const void* bufffer, u32 size);
 
 
-void gecko_process(void);
+int gecko_process(void); // Returns true when process stalled due to lack of work
 
 typedef void (*recv_fn_t)(u32, u8*);
 
