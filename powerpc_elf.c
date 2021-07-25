@@ -54,8 +54,10 @@ static int _check_physrange(u32 addr, u32 len) {
 	return -1;
 }
 
+#ifndef DISABLE_UNNEDDED_HARDWARE
 static Elf32_Ehdr elfhdr;
 static Elf32_Phdr phdrs[PHDR_MAX];
+#endif
 
 int powerpc_boot_file(const char *path)
 {
@@ -146,7 +148,7 @@ int powerpc_boot_file(const char *path)
 
 	return 0;
 	#else
-	gecko_printf("powerpc_boot_from_file is unsupported\n");
+	gecko_printf("powerpc_boot_from_file %s is unsupported\n", path);
 	return -1;
 	#endif
 }

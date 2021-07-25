@@ -104,6 +104,7 @@ void powerpc_ipc(volatile ipc_request *req)
 				ipc_post(endpoint, req->code, req->tag, 1, res);
 		break;
 
+#ifndef DISABLE_UNNEDDED_HARDWARE
 	case IPC_PPC_BOOT_FILE:
 		if (req->args[0]) {
 			// Enqueued from ARM side, do not invalidate mem nor ipc_post
@@ -113,10 +114,11 @@ void powerpc_ipc(volatile ipc_request *req)
 								strnlen((char *) req->args[1], 256));
 			int res = powerpc_boot_file((char *) req->args[1]);
 			if (res)
-				ipc_post(req->code, req->tag, 1, res);
+				ipc_post(endpoint, req->code, req->tag, 1, res);
 		}
 
 		break;
+#endif
 
 	default:
 		gecko_printf("IPC: unknown SLOW PPC request %04X\n", req->req);
