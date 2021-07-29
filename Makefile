@@ -13,7 +13,6 @@ CFLAGS += -DDISABLE_UNNEDDED_HARDWARE
 ASFLAGS += -D_LANGUAGE_ASSEMBLY
 CFLAGS += -DCAN_HAZ_IRQ -DCAN_HAZ_IPC
 LDSCRIPT = mini.ld
-LIBS = -lgcc
 
 ELFLOADER = elfloader/elfloader.bin
 MAKEBIN = $(CURDIR)/makebin.py
@@ -24,7 +23,7 @@ TARGET_BIN = armboot.bin
 OBJS = start.o main.o ipc.o vsprintf.o string.o gecko.o memory.o memory_asm.o \
 	utils_asm.o utils.o ff.o diskio.o sdhc.o powerpc_elf.o powerpc.o panic.o \
 	irq.o irq_asm.o exception.o exception_asm.o seeprom.o crypto.o nand.o \
-	boot2.o ldhack.o sdmmc.o
+	boot2.o ldhack.o sdmmc.o aeabi_divmod.o aeabi_divmod_asm.o
 
 include common.mk
 
