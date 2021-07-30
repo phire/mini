@@ -12,14 +12,13 @@ thread_t* active_thread = NULL;
 
 REGISTER_THREAD(main_thread, NULL);
 
-void thread_exited(u32 return_value)  {
+void __attribute__((noreturn)) thread_exited(u32 return_value)  {
     thread_t* thread = active_thread;
     thread->active = 0;
     thread->context.gprs[0] = return_value;
 
-    gecko_printf("thread %s exited with ret=%i\n", thread->thread_name, return_value);
-
-    yield(1);
+    while(1)
+        yield(1);
 }
 
 void start_thread(thread_t* thread) {
