@@ -80,7 +80,8 @@ void irq_handler(void)
 		write32(HW_ARMIRQFLAG, IRQF_GPIO1);
 	}
 	if(flags & IRQF_RESET) {
-//		gecko_printf("IRQ: RESET\n");
+		gecko_printf("IRQ: RESET\n");
+		clear32(HW_RESETS, 1); // Reset whole system
 		write32(HW_ARMIRQFLAG, IRQF_RESET);
 	}
 	if(flags & IRQF_IPC) {
