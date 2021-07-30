@@ -82,6 +82,9 @@ SECTIONS
 		*(.roda)
 		*(.rodata.*)
 		*(.gnu.linkonce.r*)
+		__init_array_start = .;
+		KEEP(*(.init_array*))
+		__init_array_end = .;
 		. = ALIGN(4);
 	} >sram2
 

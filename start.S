@@ -18,6 +18,8 @@ Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 .extern __bss2_start
 .extern __bss2_end
 .extern __main_thread_stack
+.extern __init_array_start
+.extern __init_array_end
 .globl _start
 .globl debug_output
 
@@ -100,6 +102,18 @@ bss2_loop:
 	b	bss2_loop
 
 done_bss2:
+	@ run all constructors in the init array
+	ldr r4, =__init_array_start
+	ldr r5, =__init_array_end
+init_array_loop:
+	cmp r4, r5
+	beq done_init_array
+	ldr r6, [r4]
+	blx r6
+	add r4, r4, #4
+	b init_array_loop
+
+done_init_array:
 	mov	r0, #0x84
 	bl	debug_output
 	@ take the plunge

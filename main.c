@@ -99,8 +99,6 @@ u32 _main(void *base)
 	}
 
 #endif
-	threadding_init();
-
 	gecko_printf("starting thread\n");
 	test_thread.initial_stack_pointer = &__test_thread_stack;
 	gecko_printf("%x\n", (u32)__test_thread_stack);

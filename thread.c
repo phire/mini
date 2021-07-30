@@ -89,7 +89,7 @@ dont_sleep:
     }
 }
 
-void threadding_init() {
+__attribute__ ((constructor)) void threadding_init() {
     num_threads = &__threads_end - &__threads_start;
     all_threads = &__threads_start;
 
