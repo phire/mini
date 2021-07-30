@@ -23,6 +23,7 @@ Copyright (C) 2009		Andre Heider "dhewg" <dhewg@wiibrew.org>
 #include "powerpc.h"
 #include "powerpc_elf.h"
 #include "gecko.h"
+#include "thread.h"
 
 static u8 gecko_found = 0;
 static u8 gecko_console_enabled = 0;
@@ -278,6 +279,9 @@ int gecko_sendpacket(u32 channel, const void *buffer, u32 size) {
 
 void gecko_init(void)
 {
+	if (gecko_console_enabled)
+		return;
+
 	write32(EXI0_CSR, 0);
 	write32(EXI1_CSR, 0);
 	write32(EXI2_CSR, 0);
@@ -443,6 +447,17 @@ cleanup:
 
 	return 0;
 }
+
+void gecko_thread_main() {
+	gecko_init();
+
+	for (;;) {
+		u32 stalled = gecko_process();
+
+		yield(stalled);
+	}
+}
+REGISTER_THREAD(gecko_thread, gecko_thread_main);
 
 #endif
 

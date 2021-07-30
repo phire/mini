@@ -104,6 +104,10 @@ u32 _main(void *base)
 	gecko_printf("starting thread\n");
 	start_thread(&test_thread);
 
+	gecko_printf("starting gecko thread\n");
+
+	start_thread(&gecko_thread);
+
 	gecko_printf("Going into IPC mainloop...\n");
 	gecko_printf("Waiting for RPC\n");
 

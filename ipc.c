@@ -28,6 +28,7 @@ Copyright (C) 2009		John Kelley <wiidev@kelley.ca>
 #include "boot2.h"
 #include "powerpc.h"
 #include "panic.h"
+#include "thread.h"
 
 #define MINI_VERSION_MAJOR 1
 #define MINI_VERSION_MINOR 3
@@ -436,13 +437,9 @@ u32 ipc_process_slow(void)
 
 		if (!vector)
 		{
-			int stalled = gecko_process();
-
-			u32 cookie = irq_kill();
-			if(slow_queue_head == slow_queue_tail && stalled) {
-				irq_wait();
-			}
-			irq_restore(cookie);
+			// yield between each process_slow
+			// stalling if we have no work
+			yield(slow_queue_head == slow_queue_tail);
 		}
 	}
 	return vector;

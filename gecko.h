@@ -17,6 +17,9 @@ Copyright (C) 2009		Andre Heider "dhewg" <dhewg@wiibrew.org>
 #ifdef CAN_HAZ_USBGECKO
 
 #include "types.h"
+#include "thread.h"
+
+extern thread_t gecko_thread;
 
 void gecko_init(void);
 u8 gecko_enable_console(const u8 enable);
