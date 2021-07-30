@@ -82,6 +82,7 @@ SECTIONS
 		*(.roda)
 		*(.rodata.*)
 		*(.gnu.linkonce.r*)
+		. = ALIGN(4);
 		__init_array_start = .;
 		KEEP(*(.init_array*))
 		__init_array_end = .;
