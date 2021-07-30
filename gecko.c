@@ -373,22 +373,13 @@ void gecko_handlepacket() {
 // irq context
 
 #define GECKO_STATE_NONE 0
-#define GECKO_STATE_RECEIVE_BUFFER_SIZE 1
-#define GECKO_STATE_RECEIVE_BUFFER 2
 #define GECKO_STATE_RECEIVE_PACKET 3
-
-#define GECKO_BUFFER_MAX (20 * 1024 * 1024)
-
-#define GECKO_CMD_BIN_ARM 0x4241524d
-#define GECKO_CMD_BIN_PPC 0x42505043
 
 static u32 _gecko_cmd = 0;
 static u32 _gecko_cmd_start_time = 0;
 static u32 _gecko_state = GECKO_STATE_NONE;
 static u32 _gecko_receive_left = 0;
-static u32 _gecko_receive_len = 0;
 static u8 *_gecko_receive_buffer = NULL;
-
 
 int gecko_process(void) {
 	u8 b;
@@ -408,81 +399,22 @@ int gecko_process(void) {
 		_gecko_cmd <<= 8;
 		_gecko_cmd |= b;
 
-		switch (_gecko_cmd) {
-		case GECKO_CMD_BIN_ARM:
-			_gecko_state = GECKO_STATE_RECEIVE_BUFFER_SIZE;
-			_gecko_receive_len = 0;
-			_gecko_receive_left = 4;
-			_gecko_receive_buffer = (u8 *) 0x10100000;
+		if ((_gecko_cmd & 0xFF000000) == 0x01000000) {
+			packet_channel = (_gecko_cmd >> 16) & 0xff;
+			packet_size = (_gecko_cmd & 0xff) << 8 | ((_gecko_cmd >> 8) & 0xff);
 
-			_gecko_cmd_start_time = read32(HW_TIMER);
-
-			// sorry pal, that memory is mine now
-			powerpc_hang();
-
-			break;
-
-		case GECKO_CMD_BIN_PPC:
-			_gecko_state = GECKO_STATE_RECEIVE_BUFFER_SIZE;
-			_gecko_receive_len = 0;
-			_gecko_receive_left = 4;
-			_gecko_receive_buffer = (u8 *) 0x10100000;
-
-			_gecko_cmd_start_time = read32(HW_TIMER);
-
-			// sorry pal, that memory is mine now
-			powerpc_hang();
-
-			break;
-		default:
-			if ((_gecko_cmd & 0xFF000000) == 0x01000000) {
-				packet_channel = (_gecko_cmd >> 16) & 0xff;
-				packet_size = (_gecko_cmd & 0xff) << 8 | ((_gecko_cmd >> 8) & 0xff);
-
-				if (packet_size > MAX_PACKET_SIZE) {
-					gecko_printf("Packet size clamped\n");
-					packet_size = MAX_PACKET_SIZE;
-				}
-
-				_gecko_state = GECKO_STATE_RECEIVE_PACKET;
-				_gecko_receive_len = 0;
-				_gecko_receive_left = packet_size + 3;
-				_gecko_receive_buffer = packet_buffer;
-
-				_gecko_cmd_start_time = read32(HW_TIMER);
+			if (packet_size > MAX_PACKET_SIZE) {
+				gecko_printf("Packet size clamped\n");
+				packet_size = MAX_PACKET_SIZE;
 			}
-			break;
+
+			_gecko_state = GECKO_STATE_RECEIVE_PACKET;
+			_gecko_receive_left = packet_size + 3;
+			_gecko_receive_buffer = packet_buffer;
+
+			_gecko_cmd_start_time = read32(HW_TIMER);
 		}
 		return 0;
-
-	case GECKO_STATE_RECEIVE_BUFFER_SIZE:
-		if (!_gecko_checkrecv() || !_gecko_recvbyte(&b))
-			return 1;
-
-		_gecko_receive_len <<= 8;
-		_gecko_receive_len |= b;
-		_gecko_receive_left--;
-
-		if (!_gecko_receive_left) {
-			if (_gecko_receive_len > GECKO_BUFFER_MAX)
-				goto cleanup;
-
-			_gecko_state = GECKO_STATE_RECEIVE_BUFFER;
-			_gecko_receive_left = _gecko_receive_len;
-		}
-
-		return 0;
-
-	case GECKO_STATE_RECEIVE_BUFFER:
-		while (_gecko_receive_left) {
-			if (!_gecko_checkrecv() || !_gecko_recvbyte(_gecko_receive_buffer))
-				return 1;
-
-			_gecko_receive_buffer++;
-			_gecko_receive_left--;
-		}
-
-		break;
 
 	case GECKO_STATE_RECEIVE_PACKET: {
 		while (_gecko_receive_left) {
@@ -496,42 +428,13 @@ int gecko_process(void) {
 		break;
 	}
 
-
 	default:
 		gecko_printf("MINI/GECKO: internal error\n");
 		return 0;
 	}
 
-	ioshdr *h;
-
 	// done receiving, handle the command
-	switch (_gecko_cmd) {
-	case GECKO_CMD_BIN_ARM:
-		gecko_printf("arm bin upload complete\n");
-		h = (ioshdr *) (u32 *) 0x10100000;
-
-		gecko_printf("size: %i\n", h->hdrsize);
-
-		if (h->hdrsize != sizeof (ioshdr))
-			goto cleanup;
-
-		gecko_printf("elf header: %08x %08x\n", *(u32 *) (h->hdrsize + h->loadersize), *(u32 *) (h->hdrsize + h->loadersize + 4));
-
-		if (memcmp("\x7F" "ELF\x01\x02\x01",
-					(void *) (h->hdrsize + h->loadersize), 7))
-			goto cleanup;
-
-		ipc_enqueue_slow(IPC_DEV_SYS, IPC_SYS_JUMP, 1, h->hdrsize + 0x10100000);
-		break;
-
-	case GECKO_CMD_BIN_PPC:
-		ipc_enqueue_slow(IPC_DEV_PPC, IPC_PPC_BOOT, 3,
-							1, (u32) 0x10100000, _gecko_receive_len);
-		break;
-	default:
-		gecko_handlepacket();
-		break;
-	}
+	gecko_handlepacket();
 
 cleanup:
 	_gecko_cmd = 0;
