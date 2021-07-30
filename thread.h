@@ -25,9 +25,11 @@ typedef struct thread_info {
     __attribute__((__used__, __section__(".threads"))) = { \
         .active = 0, \
         .entry_point = thread_main, \
-        /*.initial_stack_pointer = __##name##_stack,*/ \
         .thread_name = #name \
-    };
+    }; \
+    __attribute__((constructor)) static void name##_ctor() { \
+        name.initial_stack_pointer = &__##name##_stack;\
+    }
 
 void start_thread(thread_t* thread);
 void exit_thread();

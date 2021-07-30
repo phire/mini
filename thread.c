@@ -10,8 +10,6 @@ extern thread_t __threads_end;
 
 thread_t* active_thread = NULL;
 
-REGISTER_THREAD(main_thread, NULL);
-
 void __attribute__((noreturn)) thread_exited(u32 return_value)  {
     thread_t* thread = active_thread;
     thread->active = 0;
@@ -89,12 +87,15 @@ dont_sleep:
     }
 }
 
+// Main thread is kind of a dummy thread to represent the initial
+// thread that runs _start and main.
+REGISTER_THREAD(main_thread, NULL);
+
 __attribute__ ((constructor)) void threadding_init() {
     num_threads = &__threads_end - &__threads_start;
     all_threads = &__threads_start;
 
+    // Activate main thread
     main_thread.active = 1;
-    main_thread.initial_stack_pointer = &__main_thread_stack;
-
     active_thread = &main_thread;
 }

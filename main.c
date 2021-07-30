@@ -100,10 +100,7 @@ u32 _main(void *base)
 
 #endif
 	gecko_printf("starting thread\n");
-	test_thread.initial_stack_pointer = &__test_thread_stack;
-	gecko_printf("%x\n", (u32)__test_thread_stack);
 	start_thread(&test_thread);
-
 
 	gecko_printf("Going into IPC mainloop...\n");
 	gecko_printf("Waiting for RPC\n");
