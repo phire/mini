@@ -50,8 +50,8 @@ void yield(u32 stalled) {
     gecko_printf("%s Yielded\n", active_thread->thread_name);
 
     // If all threads are stalled, lets sleep the cpu
-    u32 cookie = irq_kill();
     if (stalled) {
+        u32 cookie = irq_kill(); // Disable interrupts while we check sleep logic
         active_thread->active |= THREAD_STALLED_BIT;
 
         for (u32 i = 0; i < num_threads; i++) {
@@ -60,9 +60,11 @@ void yield(u32 stalled) {
             }
         }
         irq_wait();
-    }
 
 dont_sleep:
+        irq_restore(cookie);
+    }
+
     // Just schedule in a simple round robbin.
     thread_t* next_thread;
     do {
