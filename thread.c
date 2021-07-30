@@ -15,6 +15,7 @@ REGISTER_THREAD(main_thread, NULL);
 void thread_exited(u32 return_value)  {
     thread_t* thread = active_thread;
     thread->active = 0;
+    thread->context.gprs[0] = return_value;
 
     gecko_printf("thread %s exited with ret=%i\n", thread->thread_name, return_value);
 
