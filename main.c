@@ -29,10 +29,18 @@ Copyright (C) 2009		John Kelley <wiidev@kelley.ca>
 #include "nand.h"
 #include "boot2.h"
 #include "git_version.h"
+#include "thread.h"
 
 #define PPC_BOOT_FILE "/bootmii/ppcboot.elf"
 
 FATFS fatfs;
+
+u32 test_thread_main() {
+	gecko_printf("test thread, please ignore\n");
+	return 42;
+}
+
+REGISTER_THREAD(test_thread, test_thread_main);
 
 u32 _main(void *base)
 {
@@ -91,6 +99,13 @@ u32 _main(void *base)
 	}
 
 #endif
+	threadding_init();
+
+	gecko_printf("starting thread\n");
+	test_thread.initial_stack_pointer = &__test_thread_stack;
+	gecko_printf("%x\n", (u32)__test_thread_stack);
+	start_thread(&test_thread);
+
 
 	gecko_printf("Going into IPC mainloop...\n");
 	gecko_printf("Waiting for RPC\n");

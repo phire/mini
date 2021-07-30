@@ -17,7 +17,7 @@ Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 .extern __bss_end
 .extern __bss2_start
 .extern __bss2_end
-.extern __stack_addr
+.extern __main_thread_stack
 .globl _start
 .globl debug_output
 
@@ -56,11 +56,11 @@ v_reset:
 	bl	debug_output
 
 	@ Set up a stack
-	ldr	sp, =__stack_addr
+	ldr	sp, =__main_thread_stack
 
 	@ clear the stack to a marker value
 	ldr	r1, =__stack_end
-	ldr	r2, =__stack_addr
+	ldr	r2, =__main_thread_stack
 	ldr	r3, =0xDEADBEEF
 stk_loop:
 	@ check for the end
