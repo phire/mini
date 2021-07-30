@@ -4,8 +4,8 @@
 #include "string.h"
 #include "irq.h"
 
-extern void* __threads_start;
-extern void* __threads_end;
+extern thread_t __threads_start;
+extern thread_t __threads_end;
 
 
 thread_t* active_thread = NULL;
@@ -40,20 +40,14 @@ void start_thread(thread_t* thread) {
     gecko_printf("Active thread is %s\n", active_thread->thread_name);
 
     yield_to(thread);
-
-    gecko_printf("Yield returned\n");
 }
+
+static u32 num_threads;
+static thread_t *all_threads;
 
 void yield(u32 stalled) {
 
-    u32 num_threads = ((u8*)&__threads_end - (u8*)&__threads_start) / sizeof (thread_t);
-    thread_t *all_threads = (thread_t *)&__threads_start;
-    u32 active_thread_idx = (active_thread - all_threads) / sizeof (thread_t);
-
-    gecko_printf("%i threads\n", num_threads);
-
-
-    gecko_printf("%s %i Yielded\n", active_thread->thread_name, active_thread_idx);
+    gecko_printf("%s Yielded\n", active_thread->thread_name);
 
     // If all threads are stalled, lets sleep the cpu
     u32 cookie = irq_kill();
@@ -70,16 +64,17 @@ void yield(u32 stalled) {
 
 dont_sleep:
     // Just schedule in a simple round robbin.
-    u32 next_thread = active_thread_idx + 1;
+    thread_t* next_thread;
+    do {
+        next_thread = active_thread + 1;
 
-    if (next_thread == num_threads) // Avoid slow modulus operation
-        next_thread = 0;
+        // Clamp, avoiding slow modulus operation
+        if (active_thread == &__threads_end)
+            active_thread = &all_threads[0];
+    } while ((next_thread->active & THREAD_RUNNING_BIT) == 0);
 
-    irq_restore(cookie);
-
-    gecko_printf("yielding to %i\n", next_thread);
-    gecko_printf("%s\n", all_threads[next_thread].thread_name);
-    thread_t *thread = &all_threads[next_thread];
+    gecko_printf("yielding to %s\n", next_thread->thread_name);
+    thread_t *thread = next_thread;
 
     gecko_printf("  R0-R3: %08x %08x %08x %08x\n", thread->context.gprs[0], thread->context.gprs[1], thread->context.gprs[2], thread->context.gprs[3]);
     gecko_printf("  R4-R7: %08x %08x %08x %08x\n", thread->context.gprs[4], thread->context.gprs[5], thread->context.gprs[6], thread->context.gprs[7]);
@@ -87,13 +82,15 @@ dont_sleep:
     gecko_printf("R12-R15: %08x %08x %08x %08x\n", thread->context.gprs[12], thread->context.gprs[13], thread->context.gprs[14], thread->context.pc);
     gecko_printf("CPSR: %08x\n", thread->context.cpsr);
 
-    if (next_thread != active_thread_idx) {
-        yield_to(&all_threads[next_thread]);
+    if (next_thread != active_thread) {
+        yield_to(next_thread);
     }
 }
 
-
 void threadding_init() {
+    num_threads = &__threads_end - &__threads_start;
+    all_threads = &__threads_start;
+
     main_thread.active = 1;
     main_thread.initial_stack_pointer = &__main_thread_stack;
 
