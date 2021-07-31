@@ -347,116 +347,81 @@ void register_recv(u32 channel, recv_fn_t fn) {
 	}
 }
 
-u32 packet_channel = 0;
-u32 packet_size = 0;
-static u8 packet_buffer[MAX_PACKET_SIZE + 3];
+u8 recv() {
+	u8 b;
+	if (!_gecko_checkrecv() || !_gecko_recvbyte(&b))
+		yield(1);
 
-void gecko_handlepacket() {
-	u32 expected = packet_buffer[packet_size] | (packet_buffer[packet_size+1] << 8);
-	u32 actual = checksum(packet_buffer, packet_size);
-	//gecko_printf("Revc Packet: chan(%x), size(%i), checksum(%04x, %04x)\n",
-	// 	packet_channel, packet_size, expected, actual);
-	// gecko_printf("Data:");
-
-	// for (u32 i = 0; i < (packet_size ); i++)
-	//  	gecko_printf("%02x ", packet_buffer[i]);
-	// gecko_printf("\n");
-
-	if (expected != actual) {
-		gecko_printf("packet checksum failed\n");
-		return;
-	}
-
-	for (u32 i = 0; i < recv_fn_count; i++) {
-		if (recv_fns[i].channel == packet_channel) {
-			recv_fns[i].fn(packet_size, packet_buffer);
-		}
-	}
+	return b;
 }
 
-// irq context
+static u8 packet_buffer[MAX_PACKET_SIZE];
+void gecko_thread_main() {
 
-#define GECKO_STATE_NONE 0
-#define GECKO_STATE_RECEIVE_PACKET 3
+	// Support gecko hotplug
+	while (!gecko_found) {
+		gecko_init();
+		yield(1);
+	}
 
-static u32 _gecko_cmd = 0;
-static u32 _gecko_cmd_start_time = 0;
-static u32 _gecko_state = GECKO_STATE_NONE;
-static u32 _gecko_receive_left = 0;
-static u8 *_gecko_receive_buffer = NULL;
+	for (;;) {
+		u32 _gecko_cmd = 0;
+		u32 _gecko_receive_left = 0;
+		u8 *_gecko_receive_ptr = NULL;
 
-int gecko_process(void) {
-	u8 b;
+		u32 packet_channel = 0;
+		u32 packet_size = 0;
 
-	if (!gecko_found)
-		return 1;
+		while (_gecko_receive_left == 0) {
+			_gecko_cmd <<= 8;
+			_gecko_cmd |= recv();
 
-	if (_gecko_cmd_start_time && read32(HW_TIMER) >
-			(_gecko_cmd_start_time + IRQ_ALARM_MS2REG(5000)))
-		goto cleanup;
+			if ((_gecko_cmd & 0xFF000000) == 0x01000000) {
+				packet_channel = (_gecko_cmd >> 16) & 0xff;
+				packet_size = (_gecko_cmd & 0xff) << 8 | ((_gecko_cmd >> 8) & 0xff);
 
-	switch (_gecko_state) {
-	case GECKO_STATE_NONE:
-		if (!_gecko_checkrecv() || !_gecko_recvbyte(&b))
-			return 1;
+				if (packet_size > MAX_PACKET_SIZE) {
+					gecko_printf("Packet size clamped\n");
+					packet_size = MAX_PACKET_SIZE;
+				}
 
-		_gecko_cmd <<= 8;
-		_gecko_cmd |= b;
-
-		if ((_gecko_cmd & 0xFF000000) == 0x01000000) {
-			packet_channel = (_gecko_cmd >> 16) & 0xff;
-			packet_size = (_gecko_cmd & 0xff) << 8 | ((_gecko_cmd >> 8) & 0xff);
-
-			if (packet_size > MAX_PACKET_SIZE) {
-				gecko_printf("Packet size clamped\n");
-				packet_size = MAX_PACKET_SIZE;
+				_gecko_receive_left = packet_size;
+				_gecko_receive_ptr = packet_buffer;
 			}
-
-			_gecko_state = GECKO_STATE_RECEIVE_PACKET;
-			_gecko_receive_left = packet_size + 3;
-			_gecko_receive_buffer = packet_buffer;
-
-			_gecko_cmd_start_time = read32(HW_TIMER);
 		}
-		return 0;
 
-	case GECKO_STATE_RECEIVE_PACKET: {
 		while (_gecko_receive_left) {
-			if (!_gecko_checkrecv() || !_gecko_recvbyte(_gecko_receive_buffer))
-				return 1;
+			*_gecko_receive_ptr = recv();
 
-			_gecko_receive_buffer++;
+			_gecko_receive_ptr++;
 			_gecko_receive_left--;
 		}
 
-		break;
-	}
+		u32 actual_checksum = checksum(packet_buffer, packet_size);
 
-	default:
-		gecko_printf("MINI/GECKO: internal error\n");
-		return 0;
-	}
+		u32 expected_checksum = recv();
+		expected_checksum |= recv() << 8;
 
-	// done receiving, handle the command
-	gecko_handlepacket();
+		u8 stop_byte = recv();
 
-cleanup:
-	_gecko_cmd = 0;
-	_gecko_cmd_start_time = 0;
-	_gecko_state = GECKO_STATE_NONE;
+		// done receiving, process the packet
 
-	return 0;
-}
+		if (expected_checksum != actual_checksum || stop_byte != 0) {
+			gecko_printf("packet checksum failed\n");
+			continue;
+		}
 
-void gecko_thread_main() {
-	gecko_init();
+		for (u32 i = 0; i < recv_fn_count; i++) {
+			if (recv_fns[i].channel == packet_channel) {
+				recv_fns[i].fn(packet_size, packet_buffer);
+			}
+		}
 
-	for (;;) {
-		u32 stalled = gecko_process();
-
-		yield(stalled);
+		// Let other threads do work between packets
+		yield(0);
 	}
 }
+
 REGISTER_THREAD(gecko_thread, gecko_thread_main);
 
 #endif
