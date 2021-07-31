@@ -16,7 +16,7 @@ void __attribute__((noreturn)) thread_exited(u32 return_value)  {
     thread->context.gprs[0] = return_value;
 
     while(1)
-        yield(1);
+        yield(0);
 }
 
 void start_thread(thread_t* thread) {
@@ -35,17 +35,32 @@ void start_thread(thread_t* thread) {
     thread->context.cpsr = 0x0000005f;
     thread->active = 1;
 
-    gecko_printf("Active thread is %s\n", active_thread->thread_name);
-
     yield_to(thread);
 }
 
 static u32 num_threads;
 static thread_t *all_threads;
 
+void list_threads() {
+    for (u32 i = 0; i < num_threads; i++) {
+        gecko_printf("Thread %i:\n", i);
+        gecko_printf("\tName: %s:\n", all_threads[i].thread_name);
+        gecko_printf("\tStatus: %08x:\n", all_threads[i].active);
+        gecko_printf("\n");
+    }
+}
+
+void dump_thread(thread_t* thread) {
+    gecko_printf("  R0-R3: %08x %08x %08x %08x\n", thread->context.gprs[0], thread->context.gprs[1], thread->context.gprs[2], thread->context.gprs[3]);
+    gecko_printf("  R4-R7: %08x %08x %08x %08x\n", thread->context.gprs[4], thread->context.gprs[5], thread->context.gprs[6], thread->context.gprs[7]);
+    gecko_printf(" R8-R11: %08x %08x %08x %08x\n", thread->context.gprs[8], thread->context.gprs[9], thread->context.gprs[10], thread->context.gprs[11]);
+    gecko_printf("R12-R15: %08x %08x %08x %08x\n", thread->context.gprs[12], thread->context.gprs[13], thread->context.gprs[14], thread->context.pc);
+    gecko_printf("CPSR: %08x\n", thread->context.cpsr);
+}
+
 void yield(u32 stalled) {
 
-    gecko_printf("%s Yielded\n", active_thread->thread_name);
+    //gecko_printf("%s Yielded\n", active_thread->thread_name);
 
     // If all threads are stalled, lets sleep the cpu
     if (stalled) {
@@ -64,25 +79,19 @@ dont_sleep:
     }
 
     // Just schedule in a simple round robbin.
-    thread_t* next_thread;
+    thread_t* next_thread = active_thread;
     do {
-        next_thread = active_thread + 1;
+        next_thread = next_thread + 1;
 
         // Clamp, avoiding slow modulus operation
-        if (active_thread == &__threads_end)
-            active_thread = &all_threads[0];
+        if (next_thread == &__threads_end)
+            next_thread = &__threads_start;
     } while ((next_thread->active & THREAD_RUNNING_BIT) == 0);
 
-    gecko_printf("yielding to %s\n", next_thread->thread_name);
-    thread_t *thread = next_thread;
-
-    gecko_printf("  R0-R3: %08x %08x %08x %08x\n", thread->context.gprs[0], thread->context.gprs[1], thread->context.gprs[2], thread->context.gprs[3]);
-    gecko_printf("  R4-R7: %08x %08x %08x %08x\n", thread->context.gprs[4], thread->context.gprs[5], thread->context.gprs[6], thread->context.gprs[7]);
-    gecko_printf(" R8-R11: %08x %08x %08x %08x\n", thread->context.gprs[8], thread->context.gprs[9], thread->context.gprs[10], thread->context.gprs[11]);
-    gecko_printf("R12-R15: %08x %08x %08x %08x\n", thread->context.gprs[12], thread->context.gprs[13], thread->context.gprs[14], thread->context.pc);
-    gecko_printf("CPSR: %08x\n", thread->context.cpsr);
+    next_thread->active &= ~THREAD_STALLED_BIT;
 
     if (next_thread != active_thread) {
+        //gecko_printf("yielding to %s\n", next_thread->thread_name);
         yield_to(next_thread);
     }
 }
