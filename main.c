@@ -35,13 +35,6 @@ Copyright (C) 2009		John Kelley <wiidev@kelley.ca>
 
 FATFS fatfs;
 
-u32 test_thread_main() {
-	gecko_printf("test thread, please ignore\n");
-	return 42;
-}
-
-REGISTER_THREAD(test_thread, test_thread_main);
-
 u32 _main(void *base)
 {
 	u32 vector;
@@ -101,9 +94,6 @@ u32 _main(void *base)
 	}
 
 #endif
-	gecko_printf("starting thread\n");
-	start_thread(&test_thread);
-
 	gecko_printf("starting gecko thread\n");
 
 	start_thread(&gecko_thread);
