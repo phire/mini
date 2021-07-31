@@ -21,6 +21,7 @@ __excstack_size = 0x100;
 MEMORY {
 	sram		: ORIGIN = 0xffff0000, LENGTH = 64K
 	sram2		: ORIGIN = 0xfffe0000, LENGTH = 16K
+	atomic      : ORIGIN = 0xffffff00, LENGTH = 256
 	pagetable	: ORIGIN = 0xfffe4000, LENGTH = 16K
 	mem2		: ORIGIN = 0x13f00000, LENGTH = 1M
 }
@@ -131,7 +132,17 @@ SECTIONS
 		. = . +__stack_size;
 		. = ALIGN(16);
 		__test_thread_stack = .;
+		__gecko_thread_stack_end = .;
+		. = . +__stack_size;
+		. = ALIGN(16);
+		__gecko_thread_stack = .;
 	} >sram2
+
+	.atomic :
+	{
+		__atomic_start = .;
+		*(.atomic)
+	} > atomic
 
 	/DISCARD/ :
 	{

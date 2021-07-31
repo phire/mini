@@ -20,8 +20,8 @@ void __attribute__((noreturn)) thread_exited(u32 return_value)  {
 }
 
 void start_thread(thread_t* thread) {
-    gecko_printf("Starting thread %s at %x\n", thread->thread_name, (u32)thread->entry_point);
-    gecko_printf("Stack is %x\n", (u32)thread->initial_stack_pointer);
+    // gecko_printf("Starting thread %s at %x\n", thread->thread_name, (u32)thread->entry_point);
+    // gecko_printf("Stack is %x\n", (u32)thread->initial_stack_pointer);
 
     if (thread->active) {
         gecko_printf("ERROR: thread %s is already running\n", thread->thread_name);

@@ -24,6 +24,7 @@ Copyright (C) 2009		Andre Heider "dhewg" <dhewg@wiibrew.org>
 #include "powerpc_elf.h"
 #include "gecko.h"
 #include "thread.h"
+#include "mutex.h"
 
 static u8 gecko_found = 0;
 static u8 gecko_console_enabled = 0;
@@ -308,10 +309,14 @@ u8 gecko_enable_console(const u8 enable)
 	return gecko_console_enabled;
 }
 
+mutex_t gecko_send_mutex = 0;
+
 int gecko_printf(const char *fmt, ...)
 {
 	if (!gecko_console_enabled)
 		return 0;
+
+	mutex_lock(&gecko_send_mutex);
 
 	va_list args;
 	char buffer[256];
@@ -321,14 +326,22 @@ int gecko_printf(const char *fmt, ...)
 	i = vsprintf(buffer, fmt, args);
 	va_end(args);
 
-	return gecko_sendpacket(CHAN_MINI_LOG, buffer, i);
+
+	gecko_sendpacket(CHAN_MINI_LOG, buffer, i);
+
+	mutex_release(&gecko_send_mutex);
+	return i;
 }
 
 void gecko_send(const char *bufffer, u32 size) {
 	if (!gecko_console_enabled)
 		return;
 
+	mutex_lock(&gecko_send_mutex);
+
 	gecko_sendpacket(CHAN_POWERPC_LOG, bufffer, size);
+
+	mutex_release(&gecko_send_mutex);
 }
 
 #define NUM_RECV_FNS 10
