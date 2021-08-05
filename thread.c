@@ -6,9 +6,10 @@
 
 #define THREAD_STALLED_BIT 0x80000000
 #define THREAD_RUNNING_BIT 0x00000001
+#define THREAD_BLOCKED_BIT 0x40000000
+
 extern thread_t __threads_start;
 extern thread_t __threads_end;
-
 
 thread_t* active_thread = NULL;
 
@@ -67,11 +68,11 @@ void yield(u32 mode) {
     // If all threads are stalled, lets sleep the cpu
     if (mode != YIELD_CONTINUE) {
         u32 cookie = irq_kill(); // Disable interrupts while we check sleep logic
-        active_thread->active |= THREAD_STALLED_BIT;
+        active_thread->active |= mode == YIELD_STALL ? THREAD_STALLED_BIT : THREAD_BLOCKED_BIT;
 
         for (u32 i = 0; i < num_threads; i++) {
-            if (all_threads[i].active < THREAD_STALLED_BIT) {
-                goto dont_sleep; // This thread isn't stalled
+            if (all_threads[i].active < THREAD_BLOCKED_BIT) {
+                goto dont_sleep; // This thread isn't blocked or stalled
             }
         }
         irq_wait();
@@ -88,7 +89,10 @@ dont_sleep:
         // Clamp, avoiding slow modulus operation
         if (next_thread == &__threads_end)
             next_thread = &__threads_start;
-    } while ((next_thread->active & THREAD_RUNNING_BIT) == 0);
+
+        // Ignore threads which are stopped or blocked
+    } while (   (next_thread->active & THREAD_RUNNING_BIT) == 0
+             || (next_thread->active & THREAD_BLOCKED_BIT) != 0);
 
     next_thread->active &= ~THREAD_STALLED_BIT;
 
@@ -96,6 +100,11 @@ dont_sleep:
         //gecko_printf("yielding to %s\n", next_thread->thread_name);
         yield_to(next_thread);
     }
+}
+
+__attribute__ ((__section__(".atomic")))
+void atomic_thread_unblock(thread_t* thread) {
+    thread->active &= ~THREAD_BLOCKED_BIT;
 }
 
 // Main thread is kind of a dummy thread to represent the initial

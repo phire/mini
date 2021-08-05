@@ -47,5 +47,6 @@ void start_thread(thread_t* thread);
 void exit_thread();
 void yield(u32 mode);
 void yield_to(thread_t* thread);
+void atomic_thread_unblock(thread_t* thread);
 
 #endif
