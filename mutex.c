@@ -13,18 +13,22 @@
 
 extern thread_t* active_thread;
 
-__attribute__((__used__,__section__(".atomic"))) void mutex_lock(mutex_t* mutex) {
+__attribute__((__section__(".atomic"))) static u32 atomic_try_lock(mutex_t* mutex, u32 val) {
     if (*mutex == 0) {
-        *mutex = (u32)active_thread; // we put our thread id in the mutex.
-        return;
+        *mutex = val;
+        return 1;
     }
-
-    while (*mutex != 0) {
-        yield(0);
-    }
-    *mutex = (u32)active_thread;
+    return 0;
 }
 
-__attribute__((__section__(".atomic"))) void mutex_release(mutex_t* mutex) {
+void mutex_lock(mutex_t* mutex) {
+    u32 val = (u32)active_thread; // we put our thread id in the mutex.
+
+    while (!atomic_try_lock(mutex, val)) {
+        yield(YIELD_CONTINUE);
+    }
+}
+
+void mutex_release(mutex_t* mutex) {
     *mutex = 0;
 }
