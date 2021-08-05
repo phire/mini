@@ -31,15 +31,21 @@ typedef struct thread_info {
         name.initial_stack_pointer = &__##name##_stack;\
     }
 
+// This thread has extra work, and is only yielding to make sure other
+// threads can get work done.
+#define YIELD_CONTINUE 0
+
+// This thread is stalled on something, but the blockage might clear
+// up on it's own
+#define YIELD_STALL    1
+
+// This thread is blocked on something, and another thread must
+// explicitly unblock it
+#define YIELD_BLOCK    2
+
 void start_thread(thread_t* thread);
 void exit_thread();
-void yield(u32 stalled);
+void yield(u32 mode);
 void yield_to(thread_t* thread);
-
-void threadding_init();
-
-#define THREAD_STALLED_BIT 0x80000000
-#define THREAD_RUNNING_BIT 0x00000001
-
 
 #endif

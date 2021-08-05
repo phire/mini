@@ -4,6 +4,8 @@
 #include "string.h"
 #include "irq.h"
 
+#define THREAD_STALLED_BIT 0x80000000
+#define THREAD_RUNNING_BIT 0x00000001
 extern thread_t __threads_start;
 extern thread_t __threads_end;
 
@@ -16,7 +18,7 @@ void __attribute__((noreturn)) thread_exited(u32 return_value)  {
     thread->context.gprs[0] = return_value;
 
     while(1)
-        yield(0);
+        yield(YIELD_CONTINUE);
 }
 
 void start_thread(thread_t* thread) {
@@ -58,12 +60,12 @@ void dump_thread(thread_t* thread) {
     gecko_printf("CPSR: %08x\n", thread->context.cpsr);
 }
 
-void yield(u32 stalled) {
+void yield(u32 mode) {
 
     //gecko_printf("%s Yielded\n", active_thread->thread_name);
 
     // If all threads are stalled, lets sleep the cpu
-    if (stalled) {
+    if (mode != YIELD_CONTINUE) {
         u32 cookie = irq_kill(); // Disable interrupts while we check sleep logic
         active_thread->active |= THREAD_STALLED_BIT;
 

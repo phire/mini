@@ -363,7 +363,7 @@ void register_recv(u32 channel, recv_fn_t fn) {
 u8 recv() {
 	u8 b;
 	if (!_gecko_checkrecv() || !_gecko_recvbyte(&b))
-		yield(1);
+		yield(YIELD_STALL);
 
 	return b;
 }
@@ -374,7 +374,7 @@ void gecko_thread_main() {
 	// Support gecko hotplug
 	while (!gecko_found) {
 		gecko_init();
-		yield(1);
+		yield(YIELD_STALL);
 	}
 
 	for (;;) {
@@ -431,7 +431,7 @@ void gecko_thread_main() {
 		}
 
 		// Let other threads do work between packets
-		yield(0);
+		yield(YIELD_CONTINUE);
 	}
 }
 
