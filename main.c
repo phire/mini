@@ -31,10 +31,27 @@ Copyright (C) 2009		John Kelley <wiidev@kelley.ca>
 #include "git_version.h"
 #include "thread.h"
 #include "mutex.h"
-
-#define PPC_BOOT_FILE "/bootmii/ppcboot.elf"
+#include "channel.h"
 
 FATFS fatfs;
+
+REGISTER_CHANNEL(test_channel);
+REGISTER_CHANNEL(exit_channel);
+
+void test_main() {
+	gecko_printf("test thread started\n");
+	while (1) {
+		char *msg = (char*) chan_recv(&test_channel);
+		gecko_printf("received: %s\n", msg);
+
+		if (chan_check_recv(&exit_channel, NULL)) {
+			break;
+		}
+	}
+	gecko_printf("test thread exiting\n");
+}
+
+REGISTER_THREAD(test_thread, test_main);
 
 u32 _main(void *base)
 {
@@ -98,6 +115,19 @@ u32 _main(void *base)
 	gecko_printf("starting gecko thread\n");
 
 	start_thread(&gecko_thread);
+
+	gecko_printf("starting test thread\n");
+	start_thread(&test_thread);
+
+	gecko_printf("sending test messages\n");
+
+	chan_send(&test_channel, "test 1");
+	chan_send(&test_channel, (void*)"test 2");
+	chan_send(&test_channel, (void*)"exit");
+	chan_async_send(&test_channel, "async");
+
+	// tell thread to exit
+	chan_async_send(&exit_channel, NULL);
 
 	gecko_printf("Going into IPC mainloop...\n");
 	gecko_printf("Waiting for RPC\n");

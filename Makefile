@@ -24,7 +24,7 @@ OBJS = start.o main.o ipc.o vsprintf.o string.o gecko.o memory.o memory_asm.o \
 	utils_asm.o utils.o ff.o diskio.o sdhc.o powerpc_elf.o powerpc.o panic.o \
 	irq.o irq_asm.o exception.o exception_asm.o seeprom.o crypto.o nand.o \
 	boot2.o ldhack.o sdmmc.o thread.o thread_asm.o aeabi_divmod.o aeabi_divmod_asm.o \
-	mutex.o
+	mutex.o channel.o
 
 include common.mk
 
