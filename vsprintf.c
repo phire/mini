@@ -18,6 +18,10 @@
 
 /*
  * History
+ * 2021-08-07 Scott Mansell "phire" <phiren@gmail.com
+ *
+ *  Hacked up a generic "vfprintf" which outputs to a function pointer
+ *  instead of directly to a string
  *
  * 2009-03-05 Hector Martin "marcan" <marcan@marcansoft.com>
  *
@@ -190,20 +194,20 @@
 #define ISDIGIT(ch) ('0' <= (unsigned char)ch && (unsigned char)ch <= '9')
 #endif	/* !defined(ISDIGIT) */
 
-#define OUTCHAR(str, len, size, ch)                                          \
-do {                                                                         \
+#define OUTCHAR(len, size, ch)                                           \
+do {                                                                     \
 	if (len + 1 < size)                                                  \
-		str[len] = ch;                                               \
+		out_fn(fn_arg, len, ch);                                         \
 	(len)++;                                                             \
 } while (/* CONSTCOND */ 0)
 
-static void fmtstr(char *, size_t *, size_t, const char *, int, int, int);
-static void fmtint(char *, size_t *, size_t, INTMAX_T, int, int, int, int);
-static void printsep(char *, size_t *, size_t);
+static void fmtstr(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t *, size_t, const char *, int, int, int);
+static void fmtint(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t *, size_t, INTMAX_T, int, int, int, int);
+static void printsep(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t *, size_t);
 static int getnumsep(int);
 static int convert(UINTMAX_T, char *, size_t, int, int);
 
-int vsnprintf(char *str, size_t size, const char *format, va_list args)
+int vfnprintf(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t size, const char *format, va_list args)
 {
 	INTMAX_T value;
 	unsigned char cvalue;
@@ -234,7 +238,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list args)
 	 * (Though some of these versions will write to a non-NULL buffer even
 	 * if a size of zero was specified, which violates the standard.)
 	 */
-	if (str == NULL && size != 0)
+	if (out_fn == NULL && size != 0)
 		size = 0;
 
 	while (ch != '\0')
@@ -243,7 +247,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list args)
 			if (ch == '%')
 				state = PRINT_S_FLAGS;
 			else
-				OUTCHAR(str, len, size, ch);
+				OUTCHAR(len, size, ch);
 			ch = *format++;
 			break;
 		case PRINT_S_FLAGS:
@@ -396,7 +400,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list args)
 					value = va_arg(args, int);
 					break;
 				}
-				fmtint(str, &len, size, value, 10, width,
+				fmtint(out_fn, fn_arg, &len, size, value, 10, width,
 				    precision, flags);
 				break;
 			case 'X':
@@ -441,16 +445,16 @@ int vsnprintf(char *str, size_t size, const char *format, va_list args)
 					value = va_arg(args, unsigned int);
 					break;
 				}
-				fmtint(str, &len, size, value, base, width,
+				fmtint(out_fn, fn_arg, &len, size, value, base, width,
 				    precision, flags);
 				break;
 			case 'c':
 				cvalue = va_arg(args, int);
-				OUTCHAR(str, len, size, cvalue);
+				OUTCHAR(len, size, cvalue);
 				break;
 			case 's':
 				strvalue = va_arg(args, char *);
-				fmtstr(str, &len, size, strvalue, width,
+				fmtstr(out_fn, fn_arg, &len, size, strvalue, width,
 				    precision, flags);
 				break;
 			case 'p':
@@ -465,7 +469,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list args)
 					 * We use the glibc format.  BSD prints
 					 * "0x0", SysV "0".
 					 */
-					fmtstr(str, &len, size, "(nil)", width,
+					fmtstr(out_fn, fn_arg, &len, size, "(nil)", width,
 					    -1, flags);
 				else {
 					/*
@@ -475,7 +479,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list args)
 					 */
 					flags |= PRINT_F_NUM;
 					flags |= PRINT_F_UNSIGNED;
-					fmtint(str, &len, size,
+					fmtint(out_fn, fn_arg, &len, size,
 					    (UINTPTR_T)strvalue, 16, width,
 					    precision, flags);
 				}
@@ -524,7 +528,7 @@ int vsnprintf(char *str, size_t size, const char *format, va_list args)
 				}
 				break;
 			case '%':	/* Print a "%" character verbatim. */
-				OUTCHAR(str, len, size, ch);
+				OUTCHAR(len, size, ch);
 				break;
 			default:	/* Skip other characters. */
 				break;
@@ -537,9 +541,9 @@ int vsnprintf(char *str, size_t size, const char *format, va_list args)
 		}
 out:
 	if (len < size)
-		str[len] = '\0';
+		OUTCHAR(len, size, '\0');
 	else if (size > 0)
-		str[size - 1] = '\0';
+		OUTCHAR(len, size-1, '\0'); // This only works if out_fn supports rewinding
 
 	if (overflow || len >= INT_MAX) {
 		return -1;
@@ -548,7 +552,7 @@ out:
 }
 
 static void
-fmtstr(char *str, size_t *len, size_t size, const char *value, int width,
+fmtstr(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t *len, size_t size, const char *value, int width,
        int precision, int flags)
 {
 	int padlen, strln;	/* Amount to pad. */
@@ -568,21 +572,21 @@ fmtstr(char *str, size_t *len, size_t size, const char *value, int width,
 		padlen = -padlen;
 
 	while (padlen > 0) {	/* Leading spaces. */
-		OUTCHAR(str, *len, size, ' ');
+		OUTCHAR(*len, size, ' ');
 		padlen--;
 	}
 	while (*value != '\0' && (noprecision || precision-- > 0)) {
-		OUTCHAR(str, *len, size, *value);
+		OUTCHAR(*len, size, *value);
 		value++;
 	}
 	while (padlen < 0) {	/* Trailing spaces. */
-		OUTCHAR(str, *len, size, ' ');
+		OUTCHAR(*len, size, ' ');
 		padlen++;
 	}
 }
 
 static void
-fmtint(char *str, size_t *len, size_t size, INTMAX_T value, int base, int width,
+fmtint(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t *len, size_t size, INTMAX_T value, int base, int width,
        int precision, int flags)
 {
 	UINTMAX_T uvalue;
@@ -657,36 +661,36 @@ fmtint(char *str, size_t *len, size_t size, INTMAX_T value, int base, int width,
 		spadlen = 0;
 	}
 	while (spadlen > 0) {	/* Leading spaces. */
-		OUTCHAR(str, *len, size, ' ');
+		OUTCHAR(*len, size, ' ');
 		spadlen--;
 	}
 	if (sign != 0)	/* Sign. */
-		OUTCHAR(str, *len, size, sign);
+		OUTCHAR(*len, size, sign);
 	if (hexprefix != 0) {	/* A "0x" or "0X" prefix. */
-		OUTCHAR(str, *len, size, '0');
-		OUTCHAR(str, *len, size, hexprefix);
+		OUTCHAR(*len, size, '0');
+		OUTCHAR(*len, size, hexprefix);
 	}
 	while (zpadlen > 0) {	/* Leading zeros. */
-		OUTCHAR(str, *len, size, '0');
+		OUTCHAR(*len, size, '0');
 		zpadlen--;
 	}
 	while (pos > 0) {	/* The actual digits. */
 		pos--;
-		OUTCHAR(str, *len, size, iconvert[pos]);
+		OUTCHAR(*len, size, iconvert[pos]);
 		if (separators > 0 && pos > 0 && pos % 3 == 0)
-			printsep(str, len, size);
+			printsep(out_fn, fn_arg, len, size);
 	}
 	while (spadlen < 0) {	/* Trailing spaces. */
-		OUTCHAR(str, *len, size, ' ');
+		OUTCHAR(*len, size, ' ');
 		spadlen++;
 	}
 }
 
 
 static void
-printsep(char *str, size_t *len, size_t size)
+printsep(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t *len, size_t size)
 {
-	OUTCHAR(str, *len, size, ',');
+	OUTCHAR(*len, size, ',');
 }
 
 static int
@@ -709,6 +713,18 @@ convert(UINTMAX_T value, char *buf, size_t size, int base, int caps)
 	} while (value != 0 && pos < size);
 
 	return (int)pos;
+}
+
+static void out_string(void* arg, size_t offset, char ch) {
+	char* buf = (char*)arg;
+	buf[offset] = ch;
+}
+
+int vsnprintf(char *buf, size_t size, const char *fmt, va_list args) {
+	if (buf) {
+		return vfnprintf(&out_string, buf, size, fmt, args);
+	}
+	return vfnprintf(NULL, NULL, size, fmt, args);
 }
 
 int vsprintf(char *buf, const char *fmt, va_list args)

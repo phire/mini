@@ -24,6 +24,7 @@
 
 int vsprintf(char *buf, const char *fmt, va_list args);
 int vsnprintf(char *buf, size_t size, const char *fmt, va_list args);
+int vfnprintf(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t size, const char *format, va_list args);
 
 #endif
 
