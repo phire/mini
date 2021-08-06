@@ -311,25 +311,54 @@ u8 gecko_enable_console(const u8 enable)
 
 mutex_t gecko_send_mutex = 0;
 
+
+#define PRINTF_PACKET_SIZE 48
+struct gecko_out_arg {
+	u32 pos;
+	char buffer[PRINTF_PACKET_SIZE];
+};
+
+static void gecko_out_do_send(struct gecko_out_arg* arg) {
+	mutex_lock(&gecko_send_mutex);
+	gecko_sendpacket(CHAN_MINI_LOG, arg->buffer, arg->pos);
+	mutex_release(&gecko_send_mutex);
+	arg->pos = 0;
+}
+
+static void gecko_out_fn(void* _arg, size_t off, char ch) {
+	struct gecko_out_arg* arg = (struct gecko_out_arg*) _arg;
+
+	if (arg->pos == PRINTF_PACKET_SIZE) {
+		gecko_out_do_send(arg);
+	}
+
+	arg->buffer[arg->pos++] = ch;
+}
+
 int gecko_printf(const char *fmt, ...)
 {
 	if (!gecko_console_enabled)
 		return 0;
 
-	mutex_lock(&gecko_send_mutex);
-
 	va_list args;
-	char buffer[256];
 	int i;
 
+	// To save on stack usage, we split printfs into packets of
+	// max 48 bytes
+	// TODO: we could save even more stack by
+
+	struct gecko_out_arg arg = {
+		.pos = 0
+	};
+
 	va_start(args, fmt);
-	i = vsprintf(buffer, fmt, args);
+	i = vfnprintf(&gecko_out_fn, &arg, INT_MAX, fmt, args);
 	va_end(args);
 
+	if (arg.pos != 0) {
+		gecko_out_do_send(&arg);
+	}
 
-	gecko_sendpacket(CHAN_MINI_LOG, buffer, i);
-
-	mutex_release(&gecko_send_mutex);
 	return i;
 }
 
