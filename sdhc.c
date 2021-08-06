@@ -791,7 +791,7 @@ sdhc_intr(void)
 	 if (ISSET(status, SDHC_CARD_REMOVAL|SDHC_CARD_INSERTION)) {
 		// this pushes a request to the slow queue so that we
 		// don't block other IRQs.
-		ipc_enqueue_slow(IPC_DEV_SDHC, IPC_SDHC_DISCOVER, 0);
+		rpc_enqueue_slow(IPC_DEV_SDHC, IPC_SDHC_DISCOVER, 0);
 	}
 #endif
 	/*
@@ -871,7 +871,7 @@ void sdhc_ipc(volatile ipc_request *req)
 		break;
 	case IPC_SDHC_EXIT:
 		sdhc_exit();
-		ipc_post(req_endpoint(req), req->code, req->tag, 0);
+		rpc_post(req_endpoint(req), req->code, req->tag, 0);
 		break;
 	}
 }

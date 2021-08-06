@@ -13,6 +13,7 @@ Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 #define __BOOT2_H__
 
 #include "ipc.h"
+#include "rpc.h"
 
 typedef struct {
 	u32 cid;

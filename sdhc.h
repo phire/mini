@@ -23,6 +23,7 @@
 #include "bsdtypes.h"
 #ifdef CAN_HAZ_IPC
 #include "ipc.h"
+#include "rpc.h"
 #endif
 #include "sdmmc.h"
 struct sdhc_host {

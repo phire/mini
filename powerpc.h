@@ -13,6 +13,7 @@ Copyright (C) 2009			Andre Heider "dhewg" <dhewg@wiibrew.org>
 #define __POWERPC_H__
 
 #include "ipc.h"
+#include "rpc.h"
 
 void powerpc_upload_stub(u32 entry);
 void powerpc_hang(void);

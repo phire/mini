@@ -14,6 +14,7 @@ Copyright (C) 2008, 2009	Sven Peter <svenpeter@gmail.com>
 
 #include "types.h"
 #include "ipc.h"
+#include "rpc.h"
 
 #define PAGE_SIZE		2048
 #define PAGE_SPARE_SIZE		64

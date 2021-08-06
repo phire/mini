@@ -15,6 +15,7 @@ Copyright (C) 2008, 2009	Hector Martin "marcan" <marcan@marcansoft.com>
 
 #include "types.h"
 #include "ipc.h"
+#include "rpc.h"
 
 typedef struct
 {

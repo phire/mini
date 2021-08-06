@@ -132,7 +132,7 @@ u32 _main(void *base)
 	gecko_printf("Going into IPC mainloop...\n");
 	gecko_printf("Waiting for RPC\n");
 
-	vector = ipc_process_slow();
+	vector = rpc_process_slow();
 	gecko_printf("IPC mainloop done!\n");
 	gecko_printf("Shutting down IPC...\n");
 	ipc_shutdown();

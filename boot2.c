@@ -325,19 +325,19 @@ u32 boot2_ipc(volatile ipc_request *req)
 		case IPC_BOOT2_RUN:
 			if(boot2_initialized) {
 				// post first so that the memory protection doesn't kill IPC for the PowerPC
-				ipc_post(req_endpoint(req), req->code, req->tag, 1, boot2_copy);
+				rpc_post(req_endpoint(req), req->code, req->tag, 1, boot2_copy);
 				ipc_flush();
 				vector = boot2_run((u32)req->args[0], (u32)req->args[1]);
 			} else {
-				ipc_post(req_endpoint(req), req->code, req->tag, 1, -1);
+				rpc_post(req_endpoint(req), req->code, req->tag, 1, -1);
 			}
 			break;
 
 		case IPC_BOOT2_TMD:
 			if (boot2_initialized)
-				ipc_post(req_endpoint(req), req->code, req->tag, 1, &tmd);
+				rpc_post(req_endpoint(req), req->code, req->tag, 1, &tmd);
 			else
-				ipc_post(req_endpoint(req), req->code, req->tag, 1, -1);
+				rpc_post(req_endpoint(req), req->code, req->tag, 1, -1);
 
 			break;
 

@@ -11,7 +11,7 @@ CFLAGS += -DCAN_HAZ_USBGECKO
 CFLAGS += -DDISABLE_UNNEDDED_HARDWARE
 
 ASFLAGS += -D_LANGUAGE_ASSEMBLY
-CFLAGS += -DCAN_HAZ_IRQ -DCAN_HAZ_IPC
+CFLAGS += -DCAN_HAZ_IRQ -DCAN_HAZ_IPC -fcallgraph-info=su,da
 LDSCRIPT = mini.ld
 
 ELFLOADER = elfloader/elfloader.bin
@@ -24,7 +24,7 @@ OBJS = start.o main.o ipc.o vsprintf.o string.o gecko.o memory.o memory_asm.o \
 	utils_asm.o utils.o ff.o diskio.o sdhc.o powerpc_elf.o powerpc.o panic.o \
 	irq.o irq_asm.o exception.o exception_asm.o seeprom.o crypto.o nand.o \
 	boot2.o ldhack.o sdmmc.o thread.o thread_asm.o aeabi_divmod.o aeabi_divmod_asm.o \
-	mutex.o channel.o
+	mutex.o channel.o rpc.o
 
 include common.mk
 
