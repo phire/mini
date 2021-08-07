@@ -33,6 +33,10 @@ typedef volatile signed long long vs64;
 
 typedef s32 size_t;
 
+typedef u32 bool;
+#define true 1
+#define false 0
+
 #define NULL ((void *)0)
 
 #define MEM2_BSS __attribute__ ((section (".bss.mem2")))
