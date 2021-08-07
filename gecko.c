@@ -294,8 +294,6 @@ void gecko_init(void)
 
 	gecko_flush();
 	gecko_console_enabled = 1;
-
-	gecko_printf("gecko id: %08x\n", _gecko_getid());
 }
 
 u8 gecko_enable_console(const u8 enable)
