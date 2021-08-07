@@ -136,6 +136,10 @@ SECTIONS
 		. = . +__stack_size;
 		. = ALIGN(16);
 		__gecko_thread_stack = .;
+		__rpc_thread_stack_end = .;
+		. = . +__stack_size;
+		. = ALIGN(16);
+		__rpc_thread_stack = .;
 	} >sram2
 
 	.atomic :

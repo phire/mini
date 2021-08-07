@@ -10,6 +10,8 @@
 #include "utils.h"
 #include "irq.h"
 #include "hollywood.h"
+#include "thread.h"
+#include "channel.h"
 
 #define MINI_VERSION_MAJOR 1
 #define MINI_VERSION_MINOR 3
@@ -239,10 +241,37 @@ void rpc_process_in(enum IPC_ENDPOINT endpoint, volatile ipc_request *req)
 	}
 }
 
+struct rpc_call_info {
+    ipc_request* req;
+    enum IPC_ENDPOINT endpoint;
+    chan_t* responce_channel;
+};
+
+REGISTER_CHANNEL(rpc_in_channel);
+
+void rpc_main() {
+    for (;;) {
+        struct rpc_call_info* info = (struct rpc_call_info*)chan_recv(&rpc_in_channel);
+        rpc_process_in(info->endpoint, info->req);
+        chan_async_send(info->responce_channel, info);
+    }
+}
+REGISTER_THREAD(rpc_thread, rpc_main);
+
 static void rpc_recv(u32 len, u8* msg) {
 	ipc_request *req = (ipc_request*) msg;
-	//gecko_printf("IPC: received ipc %x from gecko\n", req->tag);
-	rpc_process_in(RPC_Gecko, req);
+    REGISTER_CHANNEL(rpc_done_channel);
+
+    struct rpc_call_info info = {
+        .req = req,
+        .endpoint = RPC_Gecko,
+        .responce_channel = &rpc_done_channel
+    };
+
+    // TODO: these pairs of calls will often result in an extra pair of yields
+    //       we should make a combined chan_exchange function
+    chan_async_send(&rpc_in_channel, &info);
+    chan_recv(&rpc_done_channel); // Block until rpc thread has finished
 }
 
 static void write_recv(u32 len, u8* msg) {
@@ -250,6 +279,7 @@ static void write_recv(u32 len, u8* msg) {
 	memcpy((void*)write_ptr, msg, len);
 	write_ptr += len;
 }
+
 
 __attribute__ ((constructor))
 void rpc_init(void)
@@ -262,6 +292,8 @@ void rpc_init(void)
 
 	// Bulk write endpoint
 	register_recv(0x12, write_recv);
+
+    start_thread(&rpc_thread);
 }
 
 u32 rpc_process_slow(void)
