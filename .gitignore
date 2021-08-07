@@ -6,3 +6,4 @@ git_version.h
 *~
 *.o
 .*.swp
+*.ci
