@@ -14,7 +14,7 @@ EXTERN(_start)
 EXTERN(__ipc_info)
 ENTRY(_start)
 
-__stack_size = 0x800;
+__stack_size = 0x400;
 __irqstack_size = 0x100;
 __excstack_size = 0x100;
 
