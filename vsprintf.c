@@ -21,7 +21,9 @@
  * 2021-08-07 Scott Mansell "phire" <phiren@gmail.com
  *
  *  Hacked up a generic "vfprintf" which outputs to a function pointer
- *  instead of directly to a string
+ *  instead of directly to a string.
+ *  Removed all divide and modulus operators. Replaced with logical AND
+ *  or optimized constant divide functions.
  *
  * 2009-03-05 Hector Martin "marcan" <marcan@marcansoft.com>
  *
