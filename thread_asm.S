@@ -1,6 +1,7 @@
 
 
 .globl yield_to
+.globl switch_to
 .extern active_thread
 
 .arm
@@ -43,8 +44,14 @@ yield_to:
     str r4,  [r2, #4 * 2]
     str r4,  [r2, #4 * 3]
 
+yield_to_load:
+
     # set new thread as active thread
     str r0, [r3]
+
+    # Clear Block and Stalled bits
+    mov r1, #1
+    str r1, [r0, #4 * 17]
 
     # Restore all registers
     ldr r1,  [r0, #4 * 1]
@@ -75,3 +82,19 @@ yield_to:
 
     # return from supervisor mode, directly to the function which yeilded
     subs pc, r14, #0
+
+switch_to:
+    # r0 = thread to switch to
+    # r1 = original_stack
+
+    # reset the stack of whatever expcetion mode we are already in
+    mov sp, r1
+
+    # switch to system mode
+    msr cpsr_c, #0xdf
+
+    # load pointer of active thread
+    ldr r3, =active_thread
+
+    b yield_to_load
+

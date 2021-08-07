@@ -462,7 +462,7 @@ void gecko_thread_main() {
 	}
 }
 
-REGISTER_THREAD(gecko_thread, gecko_thread_main);
+REGISTER_THREAD(gecko_thread, gecko_thread_main, NULL);
 
 #endif
 

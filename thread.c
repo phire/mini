@@ -12,6 +12,9 @@ extern thread_t __threads_start;
 extern thread_t __threads_end;
 
 thread_t* active_thread = NULL;
+static u32 num_threads;
+static thread_t *all_threads;
+
 
 void __attribute__((noreturn)) thread_exited(u32 return_value)  {
     thread_t* thread = active_thread;
@@ -21,28 +24,6 @@ void __attribute__((noreturn)) thread_exited(u32 return_value)  {
     while(1)
         yield(YIELD_CONTINUE);
 }
-
-void start_thread(thread_t* thread) {
-    // gecko_printf("Starting thread %s at %x\n", thread->thread_name, (u32)thread->entry_point);
-    // gecko_printf("Stack is %x\n", (u32)thread->initial_stack_pointer);
-
-    if (thread->active) {
-        gecko_printf("ERROR: thread %s is already running\n", thread->thread_name);
-        panic2(0, PANIC_THREAD);
-    }
-
-    memset(thread->context.gprs, 0, 13 * 4);
-    thread->context.gprs[13] = (u32)thread->initial_stack_pointer;
-    thread->context.gprs[14] = (u32)thread_exited;
-    thread->context.pc = (u32)thread->entry_point;
-    thread->context.cpsr = 0x0000005f;
-    thread->active = 1;
-
-    yield_to(thread);
-}
-
-static u32 num_threads;
-static thread_t *all_threads;
 
 void list_threads() {
     for (u32 i = 0; i < num_threads; i++) {
@@ -59,6 +40,36 @@ void dump_thread(thread_t* thread) {
     gecko_printf(" R8-R11: %08x %08x %08x %08x\n", thread->context.gprs[8], thread->context.gprs[9], thread->context.gprs[10], thread->context.gprs[11]);
     gecko_printf("R12-R15: %08x %08x %08x %08x\n", thread->context.gprs[12], thread->context.gprs[13], thread->context.gprs[14], thread->context.pc);
     gecko_printf("CPSR: %08x\n", thread->context.cpsr);
+}
+
+static void init_thread(thread_t* thread) {
+    memset(thread->context.gprs, 0, 13 * 4);
+    thread->context.gprs[13] = (u32)thread->initial_stack_pointer;
+    thread->context.gprs[14] = (u32)thread_exited;
+    thread->context.pc = (u32)thread->entry_point;
+    thread->context.cpsr = 0x0000005f;
+    thread->active = THREAD_RUNNING_BIT;
+}
+
+// Should only be called from an exception
+// reinitialize the thread from it's initial state and returns
+__attribute__((noreturn))
+void restart_thread(thread_t* thread, u32 original_exception_stack) {
+    init_thread(thread);
+    switch_to(thread, original_exception_stack);
+}
+
+void start_thread(thread_t* thread) {
+    // gecko_printf("Starting thread %s at %x\n", thread->thread_name, (u32)thread->entry_point);
+    // gecko_printf("Stack is %x\n", (u32)thread->initial_stack_pointer);
+
+    if (thread->active) {
+        gecko_printf("ERROR: thread %s is already running\n", thread->thread_name);
+        panic2(0, PANIC_THREAD);
+    }
+
+    init_thread(thread);
+    yield_to(thread);
 }
 
 void yield(u32 mode) {
@@ -94,7 +105,7 @@ dont_sleep:
     } while (   (next_thread->active & THREAD_RUNNING_BIT) == 0
              || (next_thread->active & THREAD_BLOCKED_BIT) != 0);
 
-    next_thread->active &= ~THREAD_STALLED_BIT;
+    next_thread->active = THREAD_RUNNING_BIT;
 
     if (next_thread != active_thread) {
         //gecko_printf("yielding to %s\n", next_thread->thread_name);
@@ -109,7 +120,7 @@ void atomic_thread_unblock(thread_t* thread) {
 
 // Main thread is kind of a dummy thread to represent the initial
 // thread that runs _start and main.
-REGISTER_THREAD(main_thread, NULL);
+REGISTER_THREAD(main_thread, NULL, NULL);
 
 __attribute__ ((constructor)) void threadding_init() {
     num_threads = &__threads_end - &__threads_start;

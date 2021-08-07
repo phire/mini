@@ -56,7 +56,6 @@ u32 chan_check_recv(chan_t* chan, void** msg_ptr) {
     return 1;
 }
 
-
 __attribute__((__section__(".atomic")))
 void atomic_append_queue(chan_t* chan, struct sender_info* info) {
     if (chan->queue == NULL) {

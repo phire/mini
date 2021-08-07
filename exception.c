@@ -16,6 +16,9 @@ Copyright (C) 2008, 2009	Haxx Enterprises <bushing@gmail.com>
 #include "ipc.h"
 #include "memory.h"
 #include "panic.h"
+#include "thread.h"
+
+extern thread_t* active_thread;
 
 const char *exceptions[] = {
 	"RESET", "UNDEFINED INSTR", "SWI", "INSTR ABORT", "DATA ABORT",
@@ -112,7 +115,27 @@ void exc_handler(u32 type, u32 spsr, u32 *regs)
 		gecko_printf("%08x:  %08x %08x %08x %08x\n", pc+16, read32(pc+16), read32(pc+20), read32(pc+24), read32(pc+28));
 	}
 
-	gecko_printf("Restarting\n");
+	gecko_printf("Current Thread: %s\n", active_thread->thread_name);
+
+	if (active_thread->abort_fn && type != 2) {
+		gecko_printf("Thread is abortable\n");
+
+		// abort_fn should clean up, then return true if it's ok with
+		// being restarted
+		if (active_thread->abort_fn()) {
+			gecko_printf("abort successful... reinitializing thread\n");
+
+			u32 orig_stack = (u32)((u8*)regs + 0x40);
+			gecko_printf("rewinding exception stack to %x\n", orig_stack);
+			restart_thread(active_thread, orig_stack);
+		} else {
+			gecko_printf("abort failed");
+		}
+	} else {
+		gecko_printf("Thread isn't abortable");
+	}
+	gecko_printf("... resetting console\n");
+
 	clear32(HW_RESETS, 1); // Reset whole system
 }
 

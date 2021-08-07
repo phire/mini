@@ -248,15 +248,30 @@ struct rpc_call_info {
 };
 
 REGISTER_CHANNEL(rpc_in_channel);
+static chan_t* responce_channel;
 
 void rpc_main() {
+    gecko_printf("RPC thread started\n");
     for (;;) {
         struct rpc_call_info* info = (struct rpc_call_info*)chan_recv(&rpc_in_channel);
+        responce_channel = info->responce_channel;
         rpc_process_in(info->endpoint, info->req);
+        responce_channel = NULL;
         chan_async_send(info->responce_channel, info);
     }
 }
-REGISTER_THREAD(rpc_thread, rpc_main);
+
+bool rpc_thread_abort() {
+    if (responce_channel) {
+        // We were handling an RPC call, an exception is somewhat expected
+        // and we know how to recover.
+        chan_async_send(responce_channel, NULL); // Respond to unblock the other thread
+        return true;
+    }
+    return false;
+}
+REGISTER_THREAD(rpc_thread, rpc_main, rpc_thread_abort);
+
 
 static void rpc_recv(u32 len, u8* msg) {
 	ipc_request *req = (ipc_request*) msg;

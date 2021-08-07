@@ -51,7 +51,7 @@ void test_main() {
 	gecko_printf("test thread exiting\n");
 }
 
-REGISTER_THREAD(test_thread, test_main);
+REGISTER_THREAD(test_thread, test_main, NULL);
 
 u32 _main(void *base)
 {
