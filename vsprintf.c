@@ -145,13 +145,13 @@
 
 
 /*
- * Buffer size to hold the octal string representation of UINT128_MAX without
- * nul-termination ("3777777777777777777777777777777777777777777").
+ * Buffer size to hold the octal string representation of u32 without
+ * nul-termination ("37777777777").
  */
 #ifdef MAX_CONVERT_LENGTH
 #undef MAX_CONVERT_LENGTH
 #endif	/* defined(MAX_CONVERT_LENGTH) */
-#define MAX_CONVERT_LENGTH      43
+#define MAX_CONVERT_LENGTH      11
 
 /* Format read states. */
 #define PRINT_S_DEFAULT         0
@@ -630,7 +630,7 @@ fmtint(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t *len, size_
        int precision, int flags)
 {
 	UINTMAX_T uvalue;
-	char iconvert[MAX_CONVERT_LENGTH];
+	char iconvert[MAX_CONVERT_LENGTH]; // Long enough for 32bit octal
 	char sign = 0;
 	char hexprefix = 0;
 	int spadlen = 0;	/* Amount to space pad. */
