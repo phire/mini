@@ -585,6 +585,46 @@ fmtstr(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t *len, size_
 	}
 }
 
+// Optimized constant divisions based on Hacker's delight:
+// http://web.archive.org/web/20180517023231/http://www.hackersdelight.org/divcMore.pdf
+// Modified to also calculate modulus
+typedef u32 u32v2 __attribute__ ((vector_size(8)));
+
+static u32v2 divmodu3(u32 value) {
+  u32 q, r;
+  q = (value >> 2) + (value >> 4);     // q = n*0.0101 (approx).
+  q = q + (q >> 4);            // q = n*0.01010101.
+  q = q + (q >> 8);
+  q = q + (q >> 16);
+  r = value - q*3; 			// r is in the range of 0 to 15
+  q = q + (11*r >> 5); 		// q = q + r/3
+  r = value - (q * 3);      // arm compiles this to a single instruction: add r3, r0, r0, lsr #1
+
+  // Use a vector to force gcc to return the result in [r0, r1]
+  u32v2 result = {q, r};
+  return result;
+}
+
+static u32v2 divmodu10(u32 value) {
+  u32 q, r;
+  q = (value >> 1) + (value >> 2);
+  q = q + (q >> 4);
+  q = q + (q >> 8);
+  q = q + (q >> 16);
+  q = q >> 3;
+  r = value - q * 10;
+
+  // adjust q and r if r is in range 10 to 19
+  if (r > 9) {
+	  q = q + 1;
+	  r = r - 10;
+  }
+
+  // Use a vector to force gcc to return the result in [r0, r1]
+  u32v2 result = {q, r};
+  return result;
+}
+
 static void
 fmtint(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t *len, size_t size, INTMAX_T value, int base, int width,
        int precision, int flags)
@@ -677,8 +717,13 @@ fmtint(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t *len, size_
 	while (pos > 0) {	/* The actual digits. */
 		pos--;
 		OUTCHAR(*len, size, iconvert[pos]);
-		if (separators > 0 && pos > 0 && pos % 3 == 0)
-			printsep(out_fn, fn_arg, len, size);
+
+		if (separators > 0 && pos > 0) {
+			u32v2 result = divmodu3(pos);
+
+			if (result[1] == 0)
+				printsep(out_fn, fn_arg, len, size);
+		}
 	}
 	while (spadlen < 0) {	/* Trailing spaces. */
 		OUTCHAR(*len, size, ' ');
@@ -696,9 +741,12 @@ printsep(void (*out_fn)(void*, size_t len, char), void* fn_arg, size_t *len, siz
 static int
 getnumsep(int digits)
 {
-	int separators = (digits - ((digits % 3 == 0) ? 1 : 0)) / 3;
-	return separators;
+	u32 digits_mod3 = divmodu3(digits)[1];
+	int separators3 = (digits - ((digits_mod3 == 0) ? 1 : 0));
+
+	return divmodu3(separators3)[0];
 }
+
 
 static int
 convert(UINTMAX_T value, char *buf, size_t size, int base, int caps)
@@ -706,11 +754,25 @@ convert(UINTMAX_T value, char *buf, size_t size, int base, int caps)
 	const char *digits = caps ? "0123456789ABCDEF" : "0123456789abcdef";
 	size_t pos = 0;
 
-	/* We return an unterminated buffer with the digits in reverse order. */
-	do {
-		buf[pos++] = digits[value % base];
-		value /= base;
-	} while (value != 0 && pos < size);
+	if (base == 10) { // Special case for base 10
+		do {
+			u32v2 result = divmodu10(value);
+			buf[pos++] = digits[result[1]];
+			value = result[0];
+		} while (value != 0 && pos < size);
+	} else { // Generic case to handle base 2, 8 and 16
+		u32 mask = base - 1;
+		u32 shift = 0;
+		while (base != 1) { // quick log2 conversion
+			shift++;
+			base >>= 1;
+		}
+
+		do {
+			buf[pos++] = digits[value & mask];
+			value >>= shift;
+		} while (value != 0 && pos < size);
+	}
 
 	return (int)pos;
 }
