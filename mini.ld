@@ -15,8 +15,8 @@ EXTERN(__ipc_info)
 ENTRY(_start)
 
 __stack_size = 0x400;
-__irqstack_size = 0x100;
-__excstack_size = 0x100;
+__irqstack_size = 0x250;
+__excstack_size = 0x200;
 
 MEMORY {
 	sram		: ORIGIN = 0xffff0000, LENGTH = 64K
