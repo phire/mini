@@ -95,13 +95,10 @@ void powerpc_reset(void)
 
 void powerpc_ipc(volatile ipc_request *req)
 {
-	enum IPC_ENDPOINT endpoint = req_endpoint(req);
-
 	switch (req->req) {
 	case IPC_PPC_BOOT:
 			int res = powerpc_boot_mem((u8 *) req->args[1], req->args[2]);
-			if (endpoint != NoEndpoint)
-				rpc_post(endpoint, req->code, req->tag, 1, res);
+			rpc_post(req->code, req->tag, 1, res);
 		break;
 
 #ifndef DISABLE_UNNEDDED_HARDWARE
@@ -114,7 +111,7 @@ void powerpc_ipc(volatile ipc_request *req)
 								strnlen((char *) req->args[1], 256));
 			int res = powerpc_boot_file((char *) req->args[1]);
 			if (res)
-				rpc_post(endpoint, req->code, req->tag, 1, res);
+				rpc_post(req->code, req->tag, 1, res);
 		}
 
 		break;

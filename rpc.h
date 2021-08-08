@@ -5,11 +5,6 @@
 #define IPC_FAST	 0x01
 #define IPC_SLOW	 0x00
 
-#define IPC_SRC_MASK     0xc0
-#define IPC_SRC_PPC      0x40
-#define IPC_SRC_GECKO    0x80
-#define IPC_SRC_INTERNAL 0xc0 // Comes from somewhere else in mini
-
 #define IPC_DEV_SYS	0x00
 #define IPC_DEV_NAND	0x01
 #define IPC_DEV_SDHC	0x02
@@ -98,30 +93,9 @@ typedef struct ipc_request {
 	u32 args[6];
 } ipc_request;
 
-enum IPC_ENDPOINT {
-	NoEndpoint,
-	IPC_PowerPC,
-	RPC_Gecko
-};
-
-static inline enum IPC_ENDPOINT req_endpoint(volatile ipc_request *req) {
-	if ((req->flags & IPC_SRC_MASK) == IPC_SRC_PPC)
-		return IPC_PowerPC;
-	if ((req->flags & IPC_SRC_MASK) == IPC_SRC_GECKO)
-		return RPC_Gecko;
-	return NoEndpoint;
-}
-
-static inline u32 req_get_orig_code(volatile ipc_request *req) {
-	// We stach endpoint inside code's flags, so we need to mask those out
-	// before responding
-	return req->code & ~(IPC_SRC_MASK << 24);
-}
-
-void rpc_process_in(enum IPC_ENDPOINT endpoint, volatile ipc_request *req);
 u32  rpc_process_slow(void);
 
 // Enqueues a request in the slow in_queue, use this in IRQ context only.
 void rpc_enqueue_slow(u8 device, u16 req, u32 num_args, ...);
 
-void rpc_post(enum IPC_ENDPOINT, u32 code, u32 tag, u32 num_args, ...);
+void rpc_post(u32 code, u32 tag, u32 num_args, ...);

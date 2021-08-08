@@ -43,7 +43,7 @@ void ipc_irq(void);
 void ipc_initialize(void);
 void ipc_shutdown(void);
 void ipc_flush();
-void vipc_post(u32 code, u32 tag, u32 num_args, va_list ap);
+void ipc_post(u32 code, u32 tag, u32 num_args, ...);
 
 
 #endif

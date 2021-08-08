@@ -24,11 +24,13 @@ Copyright (C) 2009		John Kelley <wiidev@kelley.ca>
 #include "panic.h"
 #include "thread.h"
 #include "rpc.h"
+#include "version.h"
 
 static volatile ipc_request in_queue[IPC_IN_SIZE] ALIGNED(32) MEM2_BSS;
 static volatile ipc_request out_queue[IPC_OUT_SIZE] ALIGNED(32) MEM2_BSS;
 
 extern char __mem2_area_start[];
+extern const char git_version[];
 
 // These defines are for the ARMCTRL regs
 // See http://wiibrew.org/wiki/Hardware/IPC
@@ -97,6 +99,38 @@ void ipc_flush(void)
 	while(peek_outhead() != out_tail);
 }
 
+static void ipc_powerpc_endpoint(volatile ipc_request *req) {
+	switch (req->req)
+	{
+	case IPC_SYS_PING:
+		ipc_post(req->code, req->tag, 0);
+		break;
+	case IPC_SYS_GETVERS:
+		ipc_post(req->code, req->tag, 1, MINI_VERSION_MAJOR << 16 | MINI_VERSION_MINOR);
+		break;
+	case IPC_SYS_GETGITS:
+		strlcpy((char *)req->args[0], git_version, 32);
+		dc_flushrange((void *)req->args[0], 32);
+		ipc_post(req->code, req->tag, 0);
+		break;
+	case IPC_SYS_SENDBUF: {
+		u32 address = req->args[0];
+		u32 size = req->args[1];
+		if ((address < 0x017fffff && (address + size) < 0x017fffff)
+			|| (address > 0x10000000 && (address + size) < 0x14000000))
+		{
+			gecko_sendpacket(CHAN_POWERPC_LOG, (void *)req->args[0], req->args[1]);
+			ipc_post(req->code, req->tag, 1, size);
+		} else {
+			gecko_printf("IPC: invalid SENDBUF %08x %08x\n", address, size);
+		}
+		break;
+	}
+	default:
+		break;
+	}
+}
+
 void ipc_irq(void)
 {
 	int donebell = 0;
@@ -105,7 +139,7 @@ void ipc_irq(void)
 		while(peek_intail() != in_head) {
 			volatile ipc_request *req = &in_queue[in_head];
 			dc_inval_block_fast((void*)req);
-			rpc_process_in(IPC_PowerPC, req);
+			ipc_powerpc_endpoint(req);
 			in_head = (in_head+1)&(IPC_IN_SIZE-1);
 			poke_inhead(in_head);
 		}
@@ -139,8 +173,10 @@ void ipc_shutdown(void)
 	irq_disable(IRQ_IPC);
 }
 
-void vipc_post(u32 code, u32 tag, u32 num_args, va_list ap) {
+void ipc_post(u32 code, u32 tag, u32 num_args, ...) {
 	int arg = 0;
+	va_list ap;
+    va_start(ap, num_args);
 
 	u32 cookie = irq_kill();
 
@@ -161,4 +197,5 @@ void vipc_post(u32 code, u32 tag, u32 num_args, va_list ap) {
 	write32(HW_IPC_ARMCTRL, IPC_CTRL_IRQ_IN | IPC_CTRL_OUT);
 
 	irq_restore(cookie);
+	va_end(ap);
 }
