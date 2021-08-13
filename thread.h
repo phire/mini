@@ -50,12 +50,11 @@ void exit_thread();
 void yield(u32 mode);
 void yield_to(thread_t* thread);
 
-// Should only be called from an exception
-// reinitialize the thread from it's initial state and returns
-void restart_thread(thread_t* thread, u32 original_exception_stack);
+// reinitialize the thread to it's initial state and returns
+void reset_thread(thread_t* thread);
 
 // Switch to thread without persevering state of current thread
-__attribute__((noreturn)) void switch_to(thread_t* thread, u32 original_exception_stack);
+__attribute__((noreturn)) void thread_exception_exit_to(thread_t* thread);
 
 void atomic_thread_unblock(thread_t* thread);
 

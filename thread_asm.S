@@ -2,6 +2,7 @@
 
 .globl yield_to
 .globl switch_to
+.globl yield_to_load
 .extern active_thread
 
 .arm
@@ -20,7 +21,7 @@ yield_to:
 
     # Get current thread object
     ldr r3, =active_thread
-    ldr r2, [r3] /* r1 = active_thread->context */
+    ldr r2, [r3] /* r2 = active_thread->context */
 
     # store context of current thread.
     str r4,  [r2, #4 * 4]
@@ -82,19 +83,4 @@ yield_to_load:
 
     # return from supervisor mode, directly to the function which yeilded
     subs pc, r14, #0
-
-switch_to:
-    # r0 = thread to switch to
-    # r1 = original_stack
-
-    # reset the stack of whatever expcetion mode we are already in
-    mov sp, r1
-
-    # switch to system mode
-    msr cpsr_c, #0xdf
-
-    # load pointer of active thread
-    ldr r3, =active_thread
-
-    b yield_to_load
 

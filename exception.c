@@ -125,9 +125,8 @@ void exc_handler(u32 type, u32 spsr, u32 *regs)
 		if (active_thread->abort_fn()) {
 			gecko_printf("abort successful... reinitializing thread\n");
 
-			u32 orig_stack = (u32)((u8*)regs + 0x40);
-			gecko_printf("rewinding exception stack to %x\n", orig_stack);
-			restart_thread(active_thread, orig_stack);
+			reset_thread(active_thread);
+			thread_exception_exit_to(active_thread);
 		} else {
 			gecko_printf("abort failed");
 		}

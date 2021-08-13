@@ -42,7 +42,8 @@ void dump_thread(thread_t* thread) {
     gecko_printf("CPSR: %08x\n", thread->context.cpsr);
 }
 
-static void init_thread(thread_t* thread) {
+// reinitialize the thread from it's initial state and returns
+void reset_thread(thread_t* thread) {
     memset(thread->context.gprs, 0, 13 * 4);
     thread->context.gprs[13] = (u32)thread->initial_stack_pointer;
     thread->context.gprs[14] = (u32)thread_exited;
@@ -51,24 +52,12 @@ static void init_thread(thread_t* thread) {
     thread->active = THREAD_RUNNING_BIT;
 }
 
-// Should only be called from an exception
-// reinitialize the thread from it's initial state and returns
-__attribute__((noreturn))
-void restart_thread(thread_t* thread, u32 original_exception_stack) {
-    init_thread(thread);
-    switch_to(thread, original_exception_stack);
-}
-
 void start_thread(thread_t* thread) {
-    // gecko_printf("Starting thread %s at %x\n", thread->thread_name, (u32)thread->entry_point);
-    // gecko_printf("Stack is %x\n", (u32)thread->initial_stack_pointer);
-
     if (thread->active) {
-        gecko_printf("ERROR: thread %s is already running\n", thread->thread_name);
         panic2(0, PANIC_THREAD);
     }
 
-    init_thread(thread);
+    reset_thread(thread);
     yield_to(thread);
 }
 
@@ -113,6 +102,24 @@ dont_sleep:
     }
 }
 
+void thread_exception_exit_to(thread_t* thread) {
+    // mark exception thread as stopped
+    active_thread->active = 0;
+
+    register thread_t* new_thread __asm__("r0") = thread;
+    register thread_t** active_thread_ptr __asm__("r3") = &active_thread;
+
+    __asm__ __volatile__ (
+        "mov sp, %[initial_sp]  \n" // Reset exception stack to initial position
+        "msr cpsr_c, #0xdf     \n" // Switch to system mode
+        "b yield_to_load       \n"
+        :
+        : [initial_sp] "r" (active_thread->initial_stack_pointer),
+        "r" (new_thread), // r0
+        "r" (active_thread_ptr) // r3
+    );
+    __builtin_unreachable();
+}
 __attribute__ ((__section__(".atomic")))
 void atomic_thread_unblock(thread_t* thread) {
     thread->active &= ~THREAD_BLOCKED_BIT;
