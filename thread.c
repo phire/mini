@@ -120,6 +120,46 @@ void thread_exception_exit_to(thread_t* thread) {
     );
     __builtin_unreachable();
 }
+
+// stashes the current active thread
+// needs to be called from an exception mode with banked registers
+// Expects:
+//   * previous LR (aka Thread PC) to be passed on the stack
+//   * remaining thread state in user/system bank registers
+// returns r0 = thread_t* active_thread
+__attribute__((__naked__)) thread_t* stash_thread() {
+    __asm__ __volatile__(
+        // temporally free up a few registers
+	    "push    {r0-r1}\n"
+
+        "ldr     r1, =active_thread\n"
+        "ldr     r0, [r1]\n"         // r0 = active_thread (return value)
+
+        // store r2 though r14
+        "add     r1, r0, %[r2_offset]\n" // r1 = &active_thread->context.gprs[2]
+        "stm     r1, {r2-lr}^\n" // the ^ means store from user/system banks
+
+        // copy the r0, r1 that we pushed onto the stack before
+        "pop     {r4, r5}\n"
+        "stm     r0, {r4, r5}\n"
+
+        // store thread's PC, which is sitting on the stack"
+        "pop     {r3}\n"
+        "str     r3, [r0, %[pc_offset]]\n"
+
+        // store thread's CPSR, which can be found in SPSR
+        "mrs	 r2, spsr\n"
+        "str     r2, [r0, %[cpsr_offset]]\n"
+
+        "bx      lr\n"
+    :
+    : [r2_offset]   "I" (__builtin_offsetof(thread_t, context.gprs[2])),
+      [pc_offset]   "I" (__builtin_offsetof(thread_t, context.pc)),
+      [cpsr_offset] "I" (__builtin_offsetof(thread_t, context.cpsr))
+    );
+    _Static_assert(__builtin_offsetof(thread_t, context.gprs[0]) == 0, "asm expects context.gprs[0] at offset 0");
+}
+
 __attribute__ ((__section__(".atomic")))
 void atomic_thread_unblock(thread_t* thread) {
     thread->active &= ~THREAD_BLOCKED_BIT;

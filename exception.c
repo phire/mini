@@ -18,8 +18,6 @@ Copyright (C) 2008, 2009	Haxx Enterprises <bushing@gmail.com>
 #include "panic.h"
 #include "thread.h"
 
-extern thread_t* active_thread;
-
 const char *exceptions[] = {
 	"RESET", "UNDEFINED INSTR", "SWI", "INSTR ABORT", "DATA ABORT",
 	"RESERVED", "IRQ", "FIQ", "(unknown exception type)"
@@ -56,7 +54,7 @@ void exception_initialize(void)
 	set_cr(cr);
 }
 
-void exc_handler(u32 type, u32 spsr, u32 *regs)
+void exc_handler(u32 type, u32 spsr, thread_t *thread)
 {
 	(void) spsr;
 
@@ -70,23 +68,23 @@ void exc_handler(u32 type, u32 spsr, u32 *regs)
 		case 2: // SWI
 		case 3: // INSTR ABORT
 		case 7: // FIQ
-			pc = regs[15] - 4;
+			pc = thread->context.pc - 4;
 			break;
 		case 4: // DATA ABORT
-			pc = regs[15] - 8;
+			pc = thread->context.pc - 8;
 			break;
 		default:
-			pc = regs[15];
+			pc = thread->context.pc;
 			break;
 	}
 
-	gecko_printf("Registers (%p):\n", regs);
-	gecko_printf("  R0-R3: %08x %08x %08x %08x\n", regs[0], regs[1], regs[2], regs[3]);
-	gecko_printf("  R4-R7: %08x %08x %08x %08x\n", regs[4], regs[5], regs[6], regs[7]);
-	gecko_printf(" R8-R11: %08x %08x %08x %08x\n", regs[8], regs[9], regs[10], regs[11]);
-	gecko_printf("R12-R15: %08x %08x %08x %08x\n", regs[12], regs[13], regs[14], pc);
+	gecko_printf("Registers (%p):\n", thread);
+	gecko_printf("  R0-R3: %08x %08x %08x %08x\n", thread->context.gprs[0], thread->context.gprs[1], thread->context.gprs[2], thread->context.gprs[3]);
+	gecko_printf("  R4-R7: %08x %08x %08x %08x\n", thread->context.gprs[4], thread->context.gprs[5], thread->context.gprs[6], thread->context.gprs[7]);
+	gecko_printf(" R8-R11: %08x %08x %08x %08x\n", thread->context.gprs[8], thread->context.gprs[9], thread->context.gprs[10], thread->context.gprs[11]);
+	gecko_printf("R12-R15: %08x %08x %08x %08x\n", thread->context.gprs[12], thread->context.gprs[13], thread->context.gprs[14], pc);
 
-	gecko_printf("SPSR: %08x\n", spsr);
+	gecko_printf("SPSR: %08x\n", thread->context.cpsr);
 	gecko_printf("CPSR: %08x\n", get_cpsr());
 	gecko_printf("CR:   %08x\n", get_cr());
 	gecko_printf("TTBR: %08x\n", get_ttbr());
@@ -115,26 +113,29 @@ void exc_handler(u32 type, u32 spsr, u32 *regs)
 		gecko_printf("%08x:  %08x %08x %08x %08x\n", pc+16, read32(pc+16), read32(pc+20), read32(pc+24), read32(pc+28));
 	}
 
-	gecko_printf("Current Thread: %s\n", active_thread->thread_name);
+	gecko_printf("Current Thread: %s\n", thread->thread_name);
 
-	if (active_thread->abort_fn && type != 2) {
+	if (thread->abort_fn && type != 2) {
 		gecko_printf("Thread is abortable\n");
 
 		// abort_fn should clean up, then return true if it's ok with
 		// being restarted
-		if (active_thread->abort_fn()) {
+		if (thread->abort_fn()) {
 			gecko_printf("abort successful... reinitializing thread\n");
 
-			reset_thread(active_thread);
-			thread_exception_exit_to(active_thread);
+			reset_thread(thread);
+			thread_exception_exit_to(thread);
 		} else {
 			gecko_printf("abort failed");
 		}
 	} else {
 		gecko_printf("Thread isn't abortable");
 	}
+
 	gecko_printf("... resetting console\n");
 
 	clear32(HW_RESETS, 1); // Reset whole system
 }
 
+// Dummy thread object for exception vectors
+REGISTER_THREAD(exc_thread, NULL, NULL);

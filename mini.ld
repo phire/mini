@@ -126,7 +126,7 @@ SECTIONS
 		__excstack_end = .;
 		. = . +__excstack_size;
 		. = ALIGN(16);
-		__excstack_addr = .;
+		__exc_thread_stack = .;
 
 		__test_thread_stack_end = .;
 		. = . +__stack_size;
