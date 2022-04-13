@@ -54,11 +54,9 @@ void exception_initialize(void)
 	set_cr(cr);
 }
 
-extern void gecko_emergency_flush(void);
-
 void exc_handler(u32 type, u32 spsr, thread_t *thread)
 {
-	(void) spsr;
+	thread->active = 0; // Mark the thread as not running, so any scheduling won't try to run it
 
 	if (type > 8) type = 8;
 	gecko_emergency_flush();

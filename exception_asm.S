@@ -116,6 +116,11 @@ v_common:
 	ldr 	r4, =active_thread
 	str		r3, [r4]
 
+	# copy our stack and switch to exception mode
+	mov		r4, sp
+	msr cpsr_c, #0xdf
+	mov		sp, r4
+
 	mov 	r5, r2 @ keep a copy
 	mrs		r1, spsr
 	mov		r0, #2
