@@ -46,6 +46,10 @@ typedef struct thread_info {
 #define YIELD_BLOCK    2
 
 void start_thread(thread_t* thread);
+
+// start thread without yielding to it
+void thread_start_background(thread_t* thread);
+
 void exit_thread();
 void yield(u32 mode);
 void yield_to(thread_t* thread);

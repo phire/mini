@@ -53,12 +53,16 @@ void reset_thread(thread_t* thread) {
 }
 
 void start_thread(thread_t* thread) {
+    thread_start_background(thread);
+    yield_to(thread);
+}
+
+void thread_start_background(thread_t* thread) {
     if (thread->active) {
         panic2(0, PANIC_THREAD);
     }
 
     reset_thread(thread);
-    yield_to(thread);
 }
 
 void yield(u32 mode) {

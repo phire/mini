@@ -267,7 +267,7 @@ void rpc_init(void)
 	// Bulk write endpoint
 	register_recv(0x12, write_recv);
 
-    start_thread(&rpc_thread);
+    thread_start_background(&rpc_thread);
 }
 
 u32 rpc_process_slow(void)
