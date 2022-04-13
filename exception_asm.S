@@ -53,22 +53,15 @@ exc_setup_stack:
 .pool
 
 v_undf:
-	stmfd	sp!, {lr}
-	stmfd	sp, {r0-lr}^
-	sub		sp, sp, #0x3c
-	mov		r2, sp
-	mrs		r1, spsr
+	push 	{lr}
+	blx 	stash_thread
+
+	mov		r2, r0
 	mov		r0, #1
 
-	blx		exc_handler
-
-	ldmfd	sp!, {r0-r12}
-	add		sp, sp, #8
-	ldmfd	sp!, {lr}
-	movs	pc, lr
+	b 		v_common
 
 v_swi:
-	# stmfd	sp!, {lr}
 	push 	{lr}
 	blx 	stash_thread
 
@@ -78,64 +71,40 @@ v_swi:
 	b 		v_common
 
 v_instr_abrt:
-	stmfd	sp!, {lr}
-	stmfd	sp, {r0-lr}^
-	sub		sp, sp, #0x3c
-	mov		r2, sp
-	mrs		r1, spsr
+	push 	{lr}
+	blx 	stash_thread
+
+	mov		r2, r0
 	mov		r0, #3
 
-	blx		exc_handler
-
-	ldmfd	sp!, {r0-r12}
-	add		sp, sp, #8
-	ldmfd	sp!, {lr}
-	subs	pc, lr, #4
+	b 		v_common
 
 v_data_abrt:
-	stmfd	sp!, {lr}
-	stmfd	sp, {r0-lr}^
-	sub		sp, sp, #0x3c
-	mov		r2, sp
-	mrs		r1, spsr
+	push 	{lr}
+	blx 	stash_thread
+
+	mov		r2, r0
 	mov		r0, #4
 
-	blx		exc_handler
-
-	ldmfd	sp!, {r0-r12}
-	add		sp, sp, #8
-	ldmfd	sp!, {lr}
-	subs	pc, lr, #8
+	b 		v_common
 
 v_reserved:
-	stmfd	sp!, {lr}
-	stmfd	sp, {r0-lr}^
-	sub		sp, sp, #0x3c
-	mov		r2, sp
-	mrs		r1, spsr
+	push 	{lr}
+	blx 	stash_thread
+
+	mov		r2, r0
 	mov		r0, #5
 
-	blx		exc_handler
-
-	ldmfd	sp!, {r0-r12}
-	add		sp, sp, #8
-	ldmfd	sp!, {lr}
-	movs	pc, lr
+	b 		v_common
 
 v_fiq:
-	stmfd	sp!, {lr}
-	stmfd	sp, {r0-lr}^
-	sub		sp, sp, #0x3c
-	mov		r2, sp
-	mrs		r1, spsr
+	push 	{lr}
+	blx 	stash_thread
+
+	mov		r2, r0
 	mov		r0, #7
 
-	blx		exc_handler
-
-	ldmfd	sp!, {r0-r12}
-	add		sp, sp, #8
-	ldmfd	sp!, {lr}
-	subs	pc, lr, #4
+	b 		v_common
 
 v_common:
 	# mark exc thread as running

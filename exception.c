@@ -68,15 +68,13 @@ void exc_handler(u32 type, u32 spsr, thread_t *thread)
 		case 2: // SWI
 		case 3: // INSTR ABORT
 		case 7: // FIQ
-			pc = thread->context.pc - 4;
+			thread->context.pc = thread->context.pc - 4;
 			break;
 		case 4: // DATA ABORT
-			pc = thread->context.pc - 8;
-			break;
-		default:
-			pc = thread->context.pc;
+			thread->context.pc = thread->context.pc - 8;
 			break;
 	}
+	pc = thread->context.pc;
 
 	gecko_printf("Registers (%p):\n", thread);
 	gecko_printf("  R0-R3: %08x %08x %08x %08x\n", thread->context.gprs[0], thread->context.gprs[1], thread->context.gprs[2], thread->context.gprs[3]);
