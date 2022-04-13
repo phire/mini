@@ -54,11 +54,14 @@ void exception_initialize(void)
 	set_cr(cr);
 }
 
+extern void gecko_emergency_flush(void);
+
 void exc_handler(u32 type, u32 spsr, thread_t *thread)
 {
 	(void) spsr;
 
 	if (type > 8) type = 8;
+	gecko_emergency_flush();
 	gecko_printf("\nException %d (%s):\n", type, exceptions[type]);
 
 	u32 pc, fsr;

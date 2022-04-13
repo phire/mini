@@ -261,6 +261,8 @@ static int gecko_sendpacket_fragment(u32 channel, const u8 *buffer, u32 size) {
 	return ret;
 }
 
+mutex_t gecko_send_mutex = 0;
+
 int gecko_sendpacket(u32 channel, const void *buffer, u32 size) {
 	u32 offset = 0;
 
@@ -268,7 +270,9 @@ int gecko_sendpacket(u32 channel, const void *buffer, u32 size) {
 	while (offset < size) {
 		u32 remaining = size - offset;
 		u32 clamped = remaining > MAX_PACKET_SIZE ? MAX_PACKET_SIZE : remaining;
+		mutex_lock(&gecko_send_mutex);
 		int ret = gecko_sendpacket_fragment(channel, (u8*)buffer + offset, clamped);
+		mutex_release(&gecko_send_mutex);
 		if (ret != 0) {
 			return offset + ret;
 		}
@@ -276,6 +280,20 @@ int gecko_sendpacket(u32 channel, const void *buffer, u32 size) {
 	}
 
 	return 0;
+}
+
+void gecko_emergency_flush(void) {
+	// Should only be called from the exception handler
+	// a hack to clear the send mutex so the exception handler can send
+
+	if (mutex_islocked(&gecko_send_mutex)) {
+		// Flush the current packet, the receiving end should be able to resynchronize
+		for (int i = 0; i < MAX_PACKET_SIZE + 4; i++) {
+			_gecko_sendbyte(0);
+		}
+		// We really shouldn't be releasing the mutex for another thread, but meh.
+		mutex_release(&gecko_send_mutex);
+	}
 }
 
 void gecko_init(void)
@@ -307,9 +325,6 @@ u8 gecko_enable_console(const u8 enable)
 	return gecko_console_enabled;
 }
 
-mutex_t gecko_send_mutex = 0;
-
-
 #define PRINTF_PACKET_SIZE 48
 struct gecko_out_arg {
 	u32 pos;
@@ -317,9 +332,7 @@ struct gecko_out_arg {
 };
 
 static void gecko_out_do_send(struct gecko_out_arg* arg) {
-	mutex_lock(&gecko_send_mutex);
 	gecko_sendpacket(CHAN_MINI_LOG, arg->buffer, arg->pos);
-	mutex_release(&gecko_send_mutex);
 	arg->pos = 0;
 }
 
@@ -358,17 +371,6 @@ int gecko_printf(const char *fmt, ...)
 	}
 
 	return i;
-}
-
-void gecko_send(const char *bufffer, u32 size) {
-	if (!gecko_console_enabled)
-		return;
-
-	mutex_lock(&gecko_send_mutex);
-
-	gecko_sendpacket(CHAN_POWERPC_LOG, bufffer, size);
-
-	mutex_release(&gecko_send_mutex);
 }
 
 #define NUM_RECV_FNS 10

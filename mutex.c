@@ -32,3 +32,7 @@ void mutex_lock(mutex_t* mutex) {
 void mutex_release(mutex_t* mutex) {
     *mutex = 0;
 }
+
+int mutex_islocked(mutex_t* mutex) {
+    return *mutex != 0;
+}
