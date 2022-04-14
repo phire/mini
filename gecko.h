@@ -20,6 +20,7 @@ Copyright (C) 2009		Andre Heider "dhewg" <dhewg@wiibrew.org>
 #include "thread.h"
 
 extern thread_t gecko_thread;
+extern thread_t gecko_sendthread;
 
 void gecko_init(void);
 u8 gecko_enable_console(const u8 enable);

@@ -59,7 +59,6 @@ void exc_handler(u32 type, u32 spsr, thread_t *thread)
 	thread->active = 0; // Mark the thread as not running, so any scheduling won't try to run it
 
 	if (type > 8) type = 8;
-	gecko_emergency_flush();
 	gecko_printf("\nException %d (%s):\n", type, exceptions[type]);
 
 	u32 pc, fsr;

@@ -25,6 +25,7 @@ Copyright (C) 2009		Andre Heider "dhewg" <dhewg@wiibrew.org>
 #include "gecko.h"
 #include "thread.h"
 #include "mutex.h"
+#include "channel.h"
 
 static u8 gecko_found = 0;
 static u8 gecko_console_enabled = 0;
@@ -242,26 +243,53 @@ u16 checksum(const void* buffer, u32 size) {
     return (sum & 0xffff) ^ (sum >> 16);
 }
 
-static int gecko_sendpacket_fragment(u32 channel, const u8 *buffer, u32 size) {
-	u16 sum = checksum(buffer, size);
+struct packet_fragment {
+	u32 channel;
+	u8 *buffer;
+	u32 size;
+	u32 checksum;
+};
+REGISTER_CHANNEL(send_packet);
+
+static int gecko_actually_sendpacket_fragment(struct packet_fragment* msg) {
 
 	int ret;
 	ret  = _gecko_sendbyte(0x01); // header
-	ret &= _gecko_sendbyte(channel); // channel id byte
-	ret &= _gecko_sendbyte(size & 255); // size (little endian)
-	ret &= _gecko_sendbyte((size >> 8) & 255);
-	ret &= gecko_sendbuffer(buffer, size);
+	ret &= _gecko_sendbyte(msg->channel); // channel id byte
+	ret &= _gecko_sendbyte(msg->size & 255); // size (little endian)
+	ret &= _gecko_sendbyte((msg->size >> 8) & 255);
+	ret &= gecko_sendbuffer(msg->buffer, msg->size);
 
 	// checksum
-	ret &= _gecko_sendbyte(sum & 255);
-	ret &= _gecko_sendbyte((sum >> 8) & 255);
+	ret &= _gecko_sendbyte(msg->checksum & 255);
+	ret &= _gecko_sendbyte((msg->checksum >> 8) & 255);
 
 	ret &= _gecko_sendbyte(0); // end byte
 
 	return ret;
 }
 
-mutex_t gecko_send_mutex = 0;
+
+void gecko_sendthread_main() {
+	while (1) {
+		struct packet_fragment* msg = chan_recv(&send_packet);
+		gecko_actually_sendpacket_fragment(msg);
+	}
+}
+
+REGISTER_THREAD(gecko_sendthread, gecko_sendthread_main, NULL);
+
+static void gecko_sendpacket_fragment(u32 channel, const u8 *buffer, u32 size) {
+	struct packet_fragment msg = {
+		.channel = channel,
+		.buffer = (u8*)buffer,
+		.size = size,
+		.checksum = checksum(buffer, size), // Might as well do the checksum on this thread
+	};
+	//gecko_actually_sendpacket_fragment(&msg);
+
+	chan_send(&send_packet, &msg);
+}
 
 int gecko_sendpacket(u32 channel, const void *buffer, u32 size) {
 	u32 offset = 0;
@@ -270,30 +298,11 @@ int gecko_sendpacket(u32 channel, const void *buffer, u32 size) {
 	while (offset < size) {
 		u32 remaining = size - offset;
 		u32 clamped = remaining > MAX_PACKET_SIZE ? MAX_PACKET_SIZE : remaining;
-		mutex_lock(&gecko_send_mutex);
-		int ret = gecko_sendpacket_fragment(channel, (u8*)buffer + offset, clamped);
-		mutex_release(&gecko_send_mutex);
-		if (ret != 0) {
-			return offset + ret;
-		}
+		gecko_sendpacket_fragment(channel, (u8*)buffer + offset, clamped);
 		offset += clamped;
 	}
 
 	return 0;
-}
-
-void gecko_emergency_flush(void) {
-	// Should only be called from the exception handler
-	// a hack to clear the send mutex so the exception handler can send
-
-	if (mutex_islocked(&gecko_send_mutex)) {
-		// Flush the current packet, the receiving end should be able to resynchronize
-		for (int i = 0; i < MAX_PACKET_SIZE + 4; i++) {
-			_gecko_sendbyte(0);
-		}
-		// We really shouldn't be releasing the mutex for another thread, but meh.
-		mutex_release(&gecko_send_mutex);
-	}
 }
 
 void gecko_init(void)
@@ -312,6 +321,9 @@ void gecko_init(void)
 
 	gecko_flush();
 	gecko_console_enabled = 1;
+
+	start_thread(&gecko_thread);
+	start_thread(&gecko_sendthread);
 }
 
 u8 gecko_enable_console(const u8 enable)
@@ -336,7 +348,7 @@ static void gecko_out_do_send(struct gecko_out_arg* arg) {
 	arg->pos = 0;
 }
 
-static void gecko_out_fn(void* _arg, size_t off, char ch) {
+static void gecko_out_fn(void* _arg, __attribute__((unused)) size_t off, char ch) {
 	struct gecko_out_arg* arg = (struct gecko_out_arg*) _arg;
 
 	if (arg->pos == PRINTF_PACKET_SIZE) {
@@ -354,9 +366,7 @@ int gecko_printf(const char *fmt, ...)
 	va_list args;
 	int i;
 
-	// To save on stack usage, we split printfs into packets of
-	// max 48 bytes
-	// TODO: we could save even more stack by
+	// To save on stack usage, we split printfs into packets of max 48 bytes
 
 	struct gecko_out_arg arg = {
 		.pos = 0
