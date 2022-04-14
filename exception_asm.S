@@ -123,7 +123,6 @@ v_common:
 
 	mov 	r5, r2 @ keep a copy
 	mrs		r1, spsr
-	mov		r0, #2
 
 	blx		exc_handler
 
