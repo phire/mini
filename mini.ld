@@ -19,7 +19,7 @@ __irqstack_size = 0x250;
 __excstack_size = 0x200;
 
 MEMORY {
-	sram		: ORIGIN = 0xffff0000, LENGTH = 64K
+	sram		: ORIGIN = 0xffff0000, LENGTH = 64K - 256
 	sram2		: ORIGIN = 0xfffe0000, LENGTH = 16K
 	atomic      : ORIGIN = 0xffffff00, LENGTH = 256
 	pagetable	: ORIGIN = 0xfffe4000, LENGTH = 16K
@@ -144,7 +144,6 @@ SECTIONS
 		. = . +__stack_size;
 		. = ALIGN(16);
 		__rpc_thread_stack = .;
-
 	} >sram2
 
 	.atomic :

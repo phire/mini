@@ -31,14 +31,15 @@ void* chan_recv(chan_t* chan) {
     while (chan->queue == NULL) {
         // FIXME: race condition
         chan->recv_thread = active_thread;
-        yield(YIELD_CONTINUE);
+        yield(YIELD_BLOCK);
         chan->recv_thread = NULL;
     }
 
     void* msg = chan->queue->data;
 
     chan->queue->flags = SENDER_DONE;
-    atomic_thread_unblock(chan->queue->blocked_thread);
+    if (chan->queue->blocked_thread)
+        atomic_thread_unblock(chan->queue->blocked_thread);
 
     atomic_advance_queue(chan, chan->queue);
 
@@ -68,8 +69,9 @@ void atomic_append_queue(chan_t* chan, struct sender_info* info) {
         node->next = info;
     }
 
-    if (chan->recv_thread)
+    if (chan->recv_thread) {
         yield_to(chan->recv_thread);
+    }
 }
 
 void chan_send(chan_t* chan, void* msg) {
@@ -83,7 +85,7 @@ void chan_send(chan_t* chan, void* msg) {
     atomic_append_queue(chan, &info);
 
     while (info.flags != SENDER_DONE) {
-        yield(YIELD_CONTINUE);
+        yield(YIELD_BLOCK);
     }
 }
 
@@ -94,9 +96,14 @@ u32 atomic_async_queue(chan_t* chan, struct sender_info* info) {
         return 0;
     }
 
+    // If the queue is empty, we know the async_node is free for us to use
     chan->async_node.data = info->data;
     chan->async_node.next = NULL;
     chan->queue = &chan->async_node;
+
+    if (chan->recv_thread) {
+        atomic_thread_unblock(chan->recv_thread);
+    }
 
     return 1;
 }
