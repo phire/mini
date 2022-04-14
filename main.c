@@ -15,43 +15,29 @@ Copyright (C) 2009		John Kelley <wiidev@kelley.ca>
 #include "utils.h"
 #include "start.h"
 #include "hollywood.h"
-#include "sdhc.h"
 #include "string.h"
 #include "memory.h"
 #include "gecko.h"
-#include "ff.h"
 #include "panic.h"
 #include "powerpc_elf.h"
 #include "irq.h"
 #include "ipc.h"
 #include "exception.h"
+#include "git_version.h"
+#include "thread.h"
+#include "channel.h"
+#include "rpc.h"
+
+#ifndef DISABLE_UNNEDDED_HARDWARE
+
+#include "sdhc.h"
+#include "ff.h"
 #include "crypto.h"
 #include "nand.h"
 #include "boot2.h"
-#include "git_version.h"
-#include "thread.h"
-#include "mutex.h"
-#include "channel.h"
 
 FATFS fatfs;
-
-REGISTER_CHANNEL(test_channel);
-REGISTER_CHANNEL(exit_channel);
-
-void test_main() {
-	gecko_printf("test thread started\n");
-	while (1) {
-		char *msg = (char*) chan_recv(&test_channel);
-		gecko_printf("received: %s\n", msg);
-
-		if (chan_check_recv(&exit_channel, NULL)) {
-			break;
-		}
-	}
-	gecko_printf("test thread exiting\n");
-}
-
-REGISTER_THREAD(test_thread, test_main, NULL);
+#endif
 
 u32 _main(void *base)
 {
@@ -112,19 +98,6 @@ u32 _main(void *base)
 	}
 
 #endif
-
-	gecko_printf("starting test thread\n");
-	start_thread(&test_thread);
-
-	gecko_printf("sending test messages\n");
-
-	chan_send(&test_channel, "test 1");
-	chan_send(&test_channel, (void*)"test 2");
-	chan_send(&test_channel, (void*)"exit");
-	chan_async_send(&test_channel, "async");
-
-	// tell thread to exit
-	chan_async_send(&exit_channel, NULL);
 
 	gecko_printf("Going into IPC mainloop...\n");
 	gecko_printf("Waiting for RPC\n");
