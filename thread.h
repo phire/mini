@@ -60,6 +60,6 @@ void reset_thread(thread_t* thread);
 // Switch to thread without persevering state of current thread
 __attribute__((noreturn)) void thread_exception_exit_to(thread_t* thread);
 
-void atomic_thread_unblock(thread_t* thread);
+void thread_unblock(thread_t* thread);
 
 #endif

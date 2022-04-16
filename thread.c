@@ -164,8 +164,7 @@ __attribute__((__naked__)) thread_t* stash_thread() {
     _Static_assert(__builtin_offsetof(thread_t, context.gprs[0]) == 0, "asm expects context.gprs[0] at offset 0");
 }
 
-__attribute__ ((__section__(".atomic")))
-void atomic_thread_unblock(thread_t* thread) {
+void thread_unblock(thread_t* thread) {
     thread->active &= ~THREAD_BLOCKED_BIT;
 }
 

@@ -1,16 +1,15 @@
 
 #include "thread.h"
 #include "channel.h"
+#include "irq.h"
 
 #define SENDER_INFO_ASYNC 1
 #define SENDER_INFO_BLOCKING 2
 #define SENDER_DONE 0xffffffff
 
-
 extern thread_t* active_thread;
 
-__attribute__ ((__section__(".atomic")))
-void atomic_advance_queue(chan_t* chan, struct sender_info* head) {
+void advance_queue(chan_t* chan, struct sender_info* head) {
     struct sender_info* next = head->next;
 
     if (next) {
@@ -20,7 +19,7 @@ void atomic_advance_queue(chan_t* chan, struct sender_info* head) {
             chan->async_node.next = next->next;
             next->flags = SENDER_DONE;
             next = &chan->async_node;
-            atomic_thread_unblock(chan->queue->blocked_thread);
+            thread_unblock(chan->queue->blocked_thread);
         }
     }
     chan->queue = next;
@@ -28,20 +27,24 @@ void atomic_advance_queue(chan_t* chan, struct sender_info* head) {
 
 void* chan_recv(chan_t* chan) {
     // Loop until something exists
+    disable_interrupts();
     while (chan->queue == NULL) {
-        // FIXME: race condition
         chan->recv_thread = active_thread;
         yield(YIELD_BLOCK);
-        chan->recv_thread = NULL;
+        // Yield enabled interrupts, so disable them again
+        disable_interrupts();
     }
+    chan->recv_thread = NULL;
 
     void* msg = chan->queue->data;
 
     chan->queue->flags = SENDER_DONE;
     if (chan->queue->blocked_thread)
-        atomic_thread_unblock(chan->queue->blocked_thread);
+        thread_unblock(chan->queue->blocked_thread);
 
-    atomic_advance_queue(chan, chan->queue);
+    advance_queue(chan, chan->queue);
+
+    enable_interrupts();
 
     return msg;
 }
@@ -50,15 +53,16 @@ u32 chan_check_recv(chan_t* chan, void** msg_ptr) {
     if (!chan->queue)
         return 0;
 
-    if (msg_ptr)
+    if (msg_ptr) {
         *msg_ptr = chan_recv(chan);
-    else
+    } else {
         chan_recv(chan);
+    }
     return 1;
 }
 
-__attribute__((__section__(".atomic")))
 void atomic_append_queue(chan_t* chan, struct sender_info* info) {
+    disable_interrupts();
     if (chan->queue == NULL) {
         chan->queue = info;
     } else {
@@ -70,8 +74,10 @@ void atomic_append_queue(chan_t* chan, struct sender_info* info) {
     }
 
     if (chan->recv_thread) {
+        // yielding enables interrupts
         yield_to(chan->recv_thread);
     }
+    enable_interrupts();
 }
 
 void chan_send(chan_t* chan, void* msg) {
@@ -89,10 +95,11 @@ void chan_send(chan_t* chan, void* msg) {
     }
 }
 
-__attribute__((__section__(".atomic")))
 u32 atomic_async_queue(chan_t* chan, struct sender_info* info) {
+    disable_interrupts();
     if (chan->queue != NULL) {
         atomic_append_queue(chan, info);
+        // atomic_append_queue enables interrupts
         return 0;
     }
 
@@ -102,8 +109,10 @@ u32 atomic_async_queue(chan_t* chan, struct sender_info* info) {
     chan->queue = &chan->async_node;
 
     if (chan->recv_thread) {
-        atomic_thread_unblock(chan->recv_thread);
+        thread_unblock(chan->recv_thread);
     }
+
+    enable_interrupts();
 
     return 1;
 }
