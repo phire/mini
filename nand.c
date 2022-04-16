@@ -196,10 +196,10 @@ void nand_read_page(u32 pageno, void *data, void *ecc) {
 void nand_wait(void) {
 // power-saving IRQ wait
 	while(!irq_flag) {
-		u32 cookie = irq_kill();
+		disable_interrupts();
 		if(!irq_flag)
 			irq_wait();
-		irq_restore(cookie);
+		enable_interrupts();
 	}
 }
 

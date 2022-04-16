@@ -71,7 +71,7 @@ void yield(u32 mode) {
 
     // If all threads are stalled, lets sleep the cpu
     if (mode != YIELD_CONTINUE) {
-        u32 cookie = irq_kill(); // Disable interrupts while we check sleep logic
+        disable_interrupts(); // Disable interrupts while we check sleep logic
         active_thread->active |= mode == YIELD_STALL ? THREAD_STALLED_BIT : THREAD_BLOCKED_BIT;
 
         for (u32 i = 0; i < num_threads; i++) {
@@ -82,7 +82,7 @@ void yield(u32 mode) {
         irq_wait();
 
 dont_sleep:
-        irq_restore(cookie);
+        enable_interrupts();
     }
 
     // Just schedule in a simple round robbin.

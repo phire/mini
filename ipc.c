@@ -178,7 +178,7 @@ void ipc_post(u32 code, u32 tag, u32 num_args, ...) {
 	va_list ap;
     va_start(ap, num_args);
 
-	u32 cookie = irq_kill();
+	disable_interrupts();
 
 	if(peek_outhead() == ((out_tail + 1)&(IPC_OUT_SIZE-1))) {
 		gecko_printf("IPC: out queue full, PPC slow/dead/flooded\n");
@@ -196,6 +196,6 @@ void ipc_post(u32 code, u32 tag, u32 num_args, ...) {
 	poke_outtail(out_tail);
 	write32(HW_IPC_ARMCTRL, IPC_CTRL_IRQ_IN | IPC_CTRL_OUT);
 
-	irq_restore(cookie);
+	enable_interrupts();
 	va_end(ap);
 }

@@ -57,8 +57,17 @@ void irq_shutdown(void);
 void irq_enable(u32 irq);
 void irq_disable(u32 irq);
 
-u32 irq_kill(void);
-void irq_restore(u32 cookie);
+static inline void disable_interrupts(void)
+{
+	// Since we never use modes other than system, we can simplify this to a single instruction
+	__asm__ volatile ( "msr cpsr_c, 0xdf");
+}
+
+static inline void enable_interrupts(void)
+{
+	// Since we never use modes other than system, we can simplify this to a single instruction
+	__asm__ volatile ( "msr cpsr_c, 0x1f");
+}
 
 static inline void irq_wait(void)
 {
@@ -71,12 +80,12 @@ void irq_set_alarm(u32 ms, u8 enable);
 
 #else
 // stub functions allow us to avoid sprinkling other code with ifdefs
-static inline u32 irq_kill(void) {
-	return 0;
+static inline void disable_interrupts(void) {
+
 }
 
-static inline void irq_restore(u32 cookie) {
-	(void)cookie;
+static inline void enable_interrupts(void) {
+
 }
 #endif
 

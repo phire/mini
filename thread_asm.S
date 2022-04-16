@@ -12,11 +12,6 @@
 yield_to:
     # r0 = thread to yield to
 
-    # disable interrupts
-    mrs		r1, cpsr
-	#orr		r3, r1, #(CPSR_IRQDIS|CPSR_FIQDIS)
-	#msr		cpsr_c, r3
-
     # this is made easy because we can discard callee saved regsiters r0-r3
 
     # Get current thread object
@@ -36,7 +31,7 @@ yield_to:
     str sp,  [r2, #4 * 13]
     str lr,  [r2, #4 * 14]
     str lr,  [r2, #4 * 15] @ Restore to caller
-    str r1,  [r2, #4 * 16] @ CPSR
+    #str r1,  [r2, #4 * 16] @ CPSR
 
     # clear r0-r3 for sanity
     mov r4, #0
@@ -46,6 +41,10 @@ yield_to:
     str r4,  [r2, #4 * 3]
 
 yield_to_load:
+
+    # disable interrupts before changing the active thread
+    # until this point it's sane(ish) to swicth to a new thread
+    msr spsr_c, #0xdf
 
     # set new thread as active thread
     str r0, [r3]
@@ -75,8 +74,8 @@ yield_to_load:
     msr cpsr_c, #0xd3
 
     # restore CPSR (to SPSR, it will be moved to CPSR on return)
-    ldr r14, [r0, #4 * 16] @ load new thread's CPSR
-    msr spsr_c, r14 @ and move into SPSR. It will be moved to CSPR on return from supervisor mode
+    # we just harcode to system mode with interrupts enabled
+    msr spsr_c, #0x1f
 
     ldr r14, [r0, #4 * 15] @ PC to return to
     ldr r0, [r0, #4 * 0] @ finally restore r0

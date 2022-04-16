@@ -28,7 +28,7 @@ void irq_initialize(void)
 	irq_setup_stack();
 	write32(HW_ARMIRQMASK, 0);
 	write32(HW_ARMIRQFLAG, 0xffffffff);
-	irq_restore(CPSR_FIQDIS);
+	enable_interrupts();
 
 	//???
 	write32(HW_ARMIRQMASK+0x04, 0);
@@ -41,7 +41,7 @@ void irq_shutdown(void)
 {
 	write32(HW_ARMIRQMASK, 0);
 	write32(HW_ARMIRQFLAG, 0xffffffff);
-	irq_kill();
+	disable_interrupts();
 }
 
 void irq_handler(void)

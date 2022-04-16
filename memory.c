@@ -153,18 +153,18 @@ void _ahb_flush_to(enum AHBDEV dev) {
 // invalidate device and then starlet
 void ahb_flush_to(enum AHBDEV type)
 {
-	u32 cookie = irq_kill();
+	disable_interrupts();
 	_ahb_flush_to(type);
 	if(type != AHB_STARLET)
 		_ahb_flush_to(AHB_STARLET);
 
-	irq_restore(cookie);
+	enable_interrupts();
 }
 
 // flush device and also invalidate memory
 void ahb_flush_from(enum AHBDEV dev)
 {
-	u32 cookie = irq_kill();
+	disable_interrupts();
 	u16 req = 0;
 	u16 ack;
 	int i;
@@ -201,12 +201,12 @@ void ahb_flush_from(enum AHBDEV dev)
 		gecko_printf("ahb_flush(%d): Flush (0x%x) did not ack!\n", dev, req);
 	}
 done:
-	irq_restore(cookie);
+	enable_interrupts();
 }
 
 void dc_flushrange(const void *start, u32 size)
 {
-	u32 cookie = irq_kill();
+	disable_interrupts();
 	if(size > 0x4000) {
 		_dc_flush();
 	} else {
@@ -216,34 +216,34 @@ void dc_flushrange(const void *start, u32 size)
 	}
 	_drain_write_buffer();
 	ahb_flush_from(AHB_1);
-	irq_restore(cookie);
+	enable_interrupts();
 }
 
 void dc_invalidaterange(void *start, u32 size)
 {
-	u32 cookie = irq_kill();
+	disable_interrupts();
 	void *end = ALIGN_FORWARD(((u8*)start) + size, LINESIZE);
 	start = ALIGN_BACKWARD(start, LINESIZE);
 	_dc_inval_entries(start, (end - start) / LINESIZE);
 	ahb_flush_to(AHB_STARLET);
-	irq_restore(cookie);
+	enable_interrupts();
 }
 
 void dc_flushall(void)
 {
-	u32 cookie = irq_kill();
+	disable_interrupts();
 	_dc_flush();
 	_drain_write_buffer();
 	ahb_flush_from(AHB_1);
-	irq_restore(cookie);
+	enable_interrupts();
 }
 
 void ic_invalidateall(void)
 {
-	u32 cookie = irq_kill();
+	disable_interrupts();
 	_ic_inval();
 	ahb_flush_to(AHB_STARLET);
-	irq_restore(cookie);
+	enable_interrupts();
 }
 
 void mem_protect(int enable, void *start, void *end)
@@ -312,7 +312,7 @@ void map_section(u32 from, u32 to, u32 size, u32 attributes)
 void mem_initialize(void)
 {
 	u32 cr;
-	u32 cookie = irq_kill();
+	disable_interrupts();
 
 	gecko_printf("MEM: cleaning up\n");
 
@@ -355,12 +355,12 @@ void mem_initialize(void)
 
 	gecko_printf("MEM: init done\n");
 
-	irq_restore(cookie);
+	enable_interrupts();
 }
 
 void mem_shutdown(void)
 {
-	u32 cookie = irq_kill();
+	disable_interrupts();
 	_dc_flush();
 	_drain_write_buffer();
 	u32 cr = get_cr();
@@ -369,6 +369,6 @@ void mem_shutdown(void)
 	_ic_inval();
 	_dc_inval();
 	_tlb_inval();
-	irq_restore(cookie);
+	enable_interrupts();
 }
 #endif
